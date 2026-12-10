@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Bright Smile Dental, Miami — Book your appointment in seconds. Our AI receptionist is here 24/7: prices, hours, insurance and booking." />
+  <title>Bright Smile Dental — Miami | Book in seconds</title>
+  <link rel="stylesheet" href="css/main.css" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🦷</text></svg>" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="wrap topbar-inner">
+      <a class="brand" href="#">🦷 Bright Smile Dental</a>
+      <div class="topbar-contact">
+        <span id="header-phone">(305) 555-0147</span>
+        <span id="header-hours">Mon–Fri 8 AM–6 PM · Sat 9 AM–2 PM</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="hero">
+      <div class="hero-copy">
+        <h1>Your smile, our priority.</h1>
+        <p class="lede">Miami's friendly dental clinic on Calle Ocho. Book your appointment in seconds — our AI receptionist is here 24/7.</p>
+        <ul class="hero-points">
+          <li>✓ Same-week appointments</li>
+          <li>✓ Most PPO insurance accepted</li>
+          <li>✓ Emergency visits the same day</li>
+        </ul>
+        <p class="demo-note">Live demo — fictional clinic. Try the receptionist: ask for a price, our hours, or book an appointment. No real appointment is booked and no payment is taken.</p>
+      </div>
+
+      <!-- ── The chat is the demo: open by default, front and center ── -->
+      <div class="chat" id="chat" aria-label="Chat with our receptionist">
+        <div class="chat-header">
+          <span class="chat-avatar">🦷</span>
+          <div>
+            <strong>Bright Smile Receptionist</strong>
+            <span class="chat-status" id="chat-status">Available 24/7 — ask anything or book right here</span>
+          </div>
+          <span class="chat-live" id="chat-live-badge" title="Live AI">● LIVE</span>
+        </div>
+        <div class="chat-messages" id="chat-messages"></div>
+        <div class="chat-chips" id="chat-chips">
+          <button type="button" data-msg="How much is a cleaning?">How much is a cleaning?</button>
+          <button type="button" data-msg="What are your hours?">What are your hours?</button>
+          <button type="button" data-msg="I want to book an appointment">Book an appointment</button>
+          <button type="button" data-msg="Do you take insurance?">Do you take insurance?</button>
+        </div>
+        <form class="chat-form" id="chat-form">
+          <input id="chat-input" type="text" placeholder="Ask about a price, hours, or book a visit…" autocomplete="off" />
+          <button type="submit">Send</button>
+        </form>
+      </div>
+    </section>
+
+    <section class="services">
+      <h2>Our services &amp; prices</h2>
+      <p class="section-sub">Transparent prices, no surprises. Ask the receptionist about any of them — or book right from the chat.</p>
+      <div class="services-grid" id="services-grid"></div>
+    </section>
+
+    <section class="info">
+      <div class="info-card">
+        <h3>🕐 Hours</h3>
+        <p id="info-hours">Monday – Friday, 8:00 AM – 6:00 PM; Saturday, 9:00 AM – 2:00 PM. Closed Sunday.</p>
+      </div>
+      <div class="info-card">
+        <h3>🛡️ Insurance</h3>
+        <p id="info-insurance">We accept most PPO dental insurance plans. Tell us your plan and we will verify your coverage before your visit — no surprises.</p>
+      </div>
+      <div class="info-card">
+        <h3>📍 Find us</h3>
+        <p id="info-address">1234 SW 8th Street, Miami, FL 33135 — on Calle Ocho, in the heart of Little Havana. Free parking behind the building.</p>
+        <p>📞 <span id="info-phone">(305) 555-0147</span></p>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <p><strong>Bright Smile Dental</strong> — 1234 SW 8th Street, Miami, FL 33135 · (305) 555-0147</p>
+      <p class="fine">Live demo by DOMINUS. Fictional clinic: services, prices, hours and address are demo data. The receptionist books demo appointments only — nothing here is a real appointment and no payment is ever taken.</p>
+    </div>
+  </footer>
+
+  <script src="js/catalog.js"></script>
+  <script src="js/booking.js"></script>
+  <script src="js/agent.js"></script>
+  <script src="js/chat.js"></script>
+</body>
+</html>
