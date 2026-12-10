@@ -44,6 +44,7 @@ function makeEl(tag) {
     style: {},
     scrollTop: 0,
     scrollHeight: 0,
+    clientHeight: 0,
     parentNode: null,
     _button: null,
     classList: {
@@ -88,6 +89,13 @@ function makeEl(tag) {
   });
   Object.defineProperty(el, 'firstChild', {
     get: function () { return this.children[0] || null; },
+  });
+  Object.defineProperty(el, 'offsetTop', {
+    get: function () {
+      if (!this.parentNode) return 0;
+      // Stub geometry: each sibling is ~100 px tall.
+      return this.parentNode.children.indexOf(this) * 100;
+    },
   });
   return el;
 }
@@ -228,14 +236,16 @@ function isoOf(date) {
 }
 
 describe('initBrowser (real browser code, stub DOM)', function () {
-  test('starts: greeting in Spanish, 8 service cards, chips wired', function () {
+  test('starts: greeting in Spanish, 3 featured service cards, chips wired', function () {
     var env = loadDemo();
     var doc = env.doc;
     var messages = doc._byId['chat-messages'];
     assert.ok(messages.children.length >= 1, 'greeting expected');
     assert.ok(messages.children[0].textContent.indexOf('Sofía') !== -1, messages.children[0].textContent);
-    assert.equal(doc._byId['services-grid'].children.length, 8, '8 service cards expected');
+    assert.equal(doc._byId['services-grid'].children.length, 3, '3 featured service cards expected');
     assert.ok(doc._byId['services-grid'].children[0]._html.indexOf('Limpieza') !== -1);
+    assert.ok(doc._byId['services-grid'].children[1]._html.indexOf('Blanqueamiento') !== -1);
+    assert.ok(doc._byId['services-grid'].children[2]._html.indexOf('Empaste') !== -1);
     assert.equal(doc._byId['chat-chips'].children.length, 4, '4 chips expected');
     assert.ok(doc._byId['chat-chips'].children[0].textContent.indexOf('limpieza') !== -1);
     assert.equal(doc.title, 'Bright Smile Dental — Miami | Reserva en segundos');
@@ -286,6 +296,37 @@ describe('initBrowser (real browser code, stub DOM)', function () {
     await flush();
     assert.equal(env.fetchCalls.length, 1);
     assert.ok(env.fetchCalls[0].body.indexOf('Limpieza') !== -1, env.fetchCalls[0].body);
+  });
+
+  test('long bot reply shows its start, not its end', async function () {
+    var env = loadDemo();
+    var doc = env.doc;
+    var messages = doc._byId['chat-messages'];
+    messages.scrollHeight = 1000;
+    messages.clientHeight = 200;
+    var chips = doc._byId['chat-chips'];
+    var chip = chips.children[0];
+    chips.listeners.click[0]({ target: chip, currentTarget: chips });
+    await flush();
+    var bot = messages.children.filter(function (c) {
+      return c.className.indexOf('bot') !== -1 && c.className.indexOf('typing') === -1;
+    }).pop();
+    assert.ok(bot, 'bot reply expected');
+    assert.equal(messages.scrollTop, Math.min(bot.offsetTop, 800),
+      'reply start visible, not its end');
+  });
+
+  test('short reply still lands at the bottom (clamped)', async function () {
+    var env = loadDemo();
+    var doc = env.doc;
+    var messages = doc._byId['chat-messages'];
+    messages.scrollHeight = 1000;
+    messages.clientHeight = 900;
+    var chips = doc._byId['chat-chips'];
+    var chip = chips.children[0];
+    chips.listeners.click[0]({ target: chip, currentTarget: chips });
+    await flush();
+    assert.equal(messages.scrollTop, 100, 'clamped to the bottom when the reply is short');
   });
 
   test('ES | EN toggle rewrites the texts and switches the chat language', async function () {
