@@ -11,7 +11,7 @@
  * This file executes the real browser scripts in a `vm` context
  * (no new dependencies, no jsdom) with a hand-made minimal DOM
  * stub, and verifies the controller actually starts: the greeting
- * appears, submit never reloads the page, chips and service cards
+ * appears, submit never reloads the page, chips and service chips
  * send messages, and the ES | EN toggle rewrites the texts.
  *
  * Run: node --test tests/chat-dom.test.js
@@ -165,7 +165,7 @@ function loadDemo(opts) {
   };
   [
     'chat-live-badge', 'chat-status', 'chat-messages', 'chat-form',
-    'chat-input', 'chat-chips', 'chat-actions', 'services-grid', 'header-hours',
+    'chat-input', 'chat-chips', 'chat-actions', 'service-chips', 'header-hours',
     'info-hours', 'info-insurance',
   ].forEach(function (id) { doc._byId[id] = makeEl('div'); });
   // The form's submit button (setLang looks it up).
@@ -238,19 +238,45 @@ function isoOf(date) {
 }
 
 describe('initBrowser (real browser code, stub DOM)', function () {
-  test('starts: greeting in Spanish, 3 featured service cards, chips wired', function () {
+  test('starts: greeting in Spanish, 3 featured service chips in one row, chips wired', function () {
     var env = loadDemo();
     var doc = env.doc;
     var messages = doc._byId['chat-messages'];
     assert.ok(messages.children.length >= 1, 'greeting expected');
     assert.ok(messages.children[0].textContent.indexOf('Sofía') !== -1, messages.children[0].textContent);
-    assert.equal(doc._byId['services-grid'].children.length, 3, '3 featured service cards expected');
-    assert.ok(doc._byId['services-grid'].children[0]._html.indexOf('Limpieza') !== -1);
-    assert.ok(doc._byId['services-grid'].children[1]._html.indexOf('Blanqueamiento') !== -1);
-    assert.ok(doc._byId['services-grid'].children[2]._html.indexOf('Empaste') !== -1);
+    var chipsRow = doc._byId['service-chips'];
+    assert.ok(chipsRow, 'service chips row expected');
+    assert.equal(chipsRow.children.length, 3, '3 featured service chips expected');
+    assert.equal(doc.getElementById('services-grid'), null, 'the old cards grid must be gone');
+    chipsRow.children.forEach(function (chip) {
+      assert.equal(chip.className, 'service-chip', 'chip, not card');
+      assert.equal(chip.tagName, 'BUTTON', 'chips are real buttons');
+    });
+    assert.ok(chipsRow.children[0].textContent.indexOf('Limpieza') !== -1);
+    assert.ok(chipsRow.children[0].textContent.indexOf('$89') !== -1);
+    assert.ok(chipsRow.children[1].textContent.indexOf('Blanqueamiento') !== -1);
+    assert.ok(chipsRow.children[1].textContent.indexOf('$199') !== -1);
+    assert.ok(chipsRow.children[2].textContent.indexOf('Empaste') !== -1);
+    assert.ok(chipsRow.children[2].textContent.indexOf('$150') !== -1);
     assert.equal(doc._byId['chat-chips'].children.length, 4, '4 chips expected');
     assert.ok(doc._byId['chat-chips'].children[0].textContent.indexOf('limpieza') !== -1);
     assert.equal(doc.title, 'Bright Smile Dental — Miami | Reserva en segundos');
+  });
+
+  test('showcase is one compact chip row: no cards, no wrapping, 44px targets', function () {
+    var css = fs.readFileSync(path.join(__dirname, '..', 'public', 'css', 'main.css'), 'utf8');
+    assert.equal(css.indexOf('.service-card'), -1, 'no service-card CSS may remain');
+    assert.equal(css.indexOf('services-grid'), -1, 'no services-grid CSS may remain');
+    assert.ok(css.indexOf('.service-chips') !== -1, 'chips row CSS expected');
+    assert.ok(/\.service-chips\s*\{[^}]*flex-wrap:\s*nowrap/.test(css), 'chips row must not wrap into a stack');
+    assert.ok(/\.service-chips\s*\{[^}]*overflow-x:\s*auto/.test(css), 'chips row scrolls instead of overflowing the page');
+    assert.ok(/\.service-chip\s*\{[^}]*min-height:\s*44px/.test(css), 'chips stay 44px touch targets');
+    var env = loadDemo();
+    var row = env.doc._byId['service-chips'];
+    assert.equal(row.children.length, 3, 'exactly 3 chips: one row, no stack');
+    row.children.forEach(function (chip) {
+      assert.equal(chip.className, 'service-chip', 'no card class anywhere');
+    });
   });
 
   test('submit never reloads the page and sends lang es', async function () {
@@ -288,13 +314,13 @@ describe('initBrowser (real browser code, stub DOM)', function () {
     assert.ok(env.fetchCalls[0].body.indexOf('limpieza') !== -1, env.fetchCalls[0].body);
   });
 
-  test('service card click starts booking that service', async function () {
+  test('service chip click starts booking that service', async function () {
     var env = loadDemo();
     var doc = env.doc;
-    var grid = doc._byId['services-grid'];
-    var card = grid.children[0];
-    assert.equal((card.listeners.click || []).length, 1, 'card click expected');
-    card.listeners.click[0]({ target: card, currentTarget: card });
+    var row = doc._byId['service-chips'];
+    var chip = row.children[0];
+    assert.equal((chip.listeners.click || []).length, 1, 'chip click expected');
+    chip.listeners.click[0]({ target: chip, currentTarget: chip });
     await flush();
     assert.equal(env.fetchCalls.length, 1);
     assert.ok(env.fetchCalls[0].body.indexOf('Limpieza') !== -1, env.fetchCalls[0].body);
@@ -343,7 +369,8 @@ describe('initBrowser (real browser code, stub DOM)', function () {
     assert.ok(hero.textContent.indexOf('smile') !== -1, hero.textContent);
     assert.ok(doc._byId['chat-chips'].children[0].textContent.indexOf('cleaning') !== -1);
     assert.equal(doc._byId['chat-input'].placeholder, 'Ask about a price, hours, or book a visit…');
-    assert.ok(doc._byId['services-grid'].children[0]._html.indexOf('Dental Cleaning') !== -1);
+    assert.ok(doc._byId['service-chips'].children[0].textContent.indexOf('Dental Cleaning') !== -1);
+    assert.ok(doc._byId['service-chips'].children[0].textContent.indexOf('$89') !== -1);
 
     var form = doc._byId['chat-form'];
     var input = doc._byId['chat-input'];
