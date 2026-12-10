@@ -254,12 +254,24 @@
 
     function T() { return uiText(lang); }
 
+    // Scroll the chat so the START of a new message is visible:
+    // a long reply is read top-down, nobody should have to scroll
+    // up to find where it begins (David, 10 dic 2026). Short
+    // messages still land at the bottom (clamped), so the view
+    // never leaves empty space below them.
+    function scrollToMessage(div) {
+      var max = messagesEl.scrollHeight - messagesEl.clientHeight;
+      if (!(max > 0)) { messagesEl.scrollTop = messagesEl.scrollHeight; return; }
+      var top = (div && typeof div.offsetTop === 'number') ? div.offsetTop : max;
+      messagesEl.scrollTop = Math.min(top, max);
+    }
+
     function addMessage(text, who) {
       var div = document.createElement('div');
       div.className = 'msg ' + who;
       div.textContent = text;
       messagesEl.appendChild(div);
-      messagesEl.scrollTop = messagesEl.scrollHeight;
+      scrollToMessage(div);
       return div;
     }
 
@@ -273,7 +285,7 @@
         div.appendChild(dot);
       }
       messagesEl.appendChild(div);
-      messagesEl.scrollTop = messagesEl.scrollHeight;
+      scrollToMessage(div);
       return div;
     }
 
@@ -282,8 +294,9 @@
       if (!html) return;
       var div = document.createElement('div');
       div.innerHTML = html;
-      messagesEl.appendChild(div.firstChild);
-      messagesEl.scrollTop = messagesEl.scrollHeight;
+      var node = div.firstChild;
+      messagesEl.appendChild(node);
+      scrollToMessage(node);
     }
 
     function setLiveMode(live) {
