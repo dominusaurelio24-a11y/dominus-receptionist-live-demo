@@ -206,6 +206,18 @@
       .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   }
 
+  // Render the small inline markdown the receptionist uses
+  // (**bold**, *italic*) as HTML (David, 10 dic 2026: the chat
+  // showed the asterisks literally). Everything is escaped first,
+  // so no markup from the reply — or the visitor — can leak in.
+  // Newlines are left as-is: .msg uses white-space: pre-wrap.
+  function renderInline(text) {
+    var html = escapeHtml(text);
+    html = html.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+    html = html.replace(/\*([^*]+)\*/g, '<em>$1</em>');
+    return html;
+  }
+
   // Render a booking confirmation card as HTML. Returns '' when
   // the card is not a booking card. Labels follow `lang`.
   function renderCardHtml(card, lang) {
@@ -269,7 +281,7 @@
     function addMessage(text, who) {
       var div = document.createElement('div');
       div.className = 'msg ' + who;
-      div.textContent = text;
+      div.innerHTML = renderInline(text);
       messagesEl.appendChild(div);
       scrollToMessage(div);
       return div;
@@ -612,6 +624,7 @@
     newSessionId: newSessionId,
     buildPayload: buildPayload,
     renderCardHtml: renderCardHtml,
+    renderInline: renderInline,
     escapeHtml: escapeHtml,
   };
 }));
