@@ -120,6 +120,60 @@ body {
 .info-card h3 { margin: 0 0 6px; }
 .info-card p { margin: 4px 0; font-size: .95rem; }
 
+/* ── Language toggle ─────────────────────────────────────── */
+.lang-toggle { display: inline-flex; border: 1px solid rgba(255, 255, 255, .55); border-radius: 20px; overflow: hidden; }
+.lang-toggle button {
+  border: none; background: transparent; color: #fff;
+  padding: 4px 10px; font-size: .8rem; font-weight: 700; cursor: pointer;
+}
+.lang-toggle button.active { background: #fff; color: #0e7490; }
+.lang-toggle-chat { border-color: rgba(255, 255, 255, .55); margin-left: auto; }
+
+/* ── Curiosity hook ──────────────────────────────────────── */
+.curiosity {
+  margin-top: 16px; background: linear-gradient(135deg, #ecfeff, #e0f2f7);
+  border: 1px solid #a5d8e8; border-left: 4px solid #0e7490;
+  border-radius: 12px; padding: 12px 14px; font-size: .95rem;
+}
+.curiosity strong { display: block; color: #0e7490; margin-bottom: 2px; }
+
+/* ── Chat presence ───────────────────────────────────────── */
+.chat-avatar { position: relative; font-size: 1.6rem; }
+.chat-avatar::after {
+  content: ''; position: absolute; right: -1px; bottom: 2px;
+  width: 10px; height: 10px; border-radius: 50%;
+  background: #22c55e; border: 2px solid #0e7490;
+}
+.chat-role { font-weight: 400; opacity: .85; }
+.chat-live { margin-left: 0; }
+
+/* ── Typing indicator ────────────────────────────────────── */
+.msg.typing { display: inline-flex; gap: 4px; align-items: center; }
+.msg.typing .dot {
+  width: 7px; height: 7px; border-radius: 50%; background: #0e7490;
+  animation: typing-bounce 1.2s infinite ease-in-out;
+}
+.msg.typing .dot:nth-child(2) { animation-delay: .15s; }
+.msg.typing .dot:nth-child(3) { animation-delay: .3s; }
+@keyframes typing-bounce {
+  0%, 60%, 100% { transform: translateY(0); opacity: .45; }
+  30% { transform: translateY(-4px); opacity: 1; }
+}
+
+/* ── Booking card, featured ──────────────────────────────── */
+.booking-card {
+  border-width: 2px; box-shadow: 0 6px 18px rgba(21, 128, 61, .18);
+}
+
+/* ── Service cards: whole card books ─────────────────────── */
+.service-card { cursor: pointer; transition: transform .12s ease, box-shadow .12s ease; }
+.service-card:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(14, 116, 144, .16); }
+
+@media (max-width: 820px) {
+  .chat-messages { height: 320px; }
+  .topbar-contact { gap: 10px; }
+}
+
 /* ── Footer ──────────────────────────────────────────────── */
 footer { background: #12303a; color: #cbd5e1; padding: 22px 0; font-size: .9rem; }
 footer p { margin: 4px 0; }
