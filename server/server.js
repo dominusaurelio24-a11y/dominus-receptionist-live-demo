@@ -108,17 +108,27 @@ function buildSystemPrompt(cat, lang) {
 
 var GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-flash-lite-latest';
 var GEMINI_KEY = process.env.GEMINI_API_KEY;
-var geminiModel = null;
+// One Gemini model per language: the system instruction fixes the
+// reply language, and a single 'es' model made every English
+// answer come back in Spanish (bug found in live v4.2 verification,
+// 10 Dec 2026). Each model carries its own system prompt.
+var geminiModels = { es: null, en: null };
+var geminiModel = null; // backwards-compat alias: the 'es' model.
 
 function initGemini() {
   if (GEMINI_KEY && GoogleGenerativeAI) {
     try {
       var genAI = new GoogleGenerativeAI(GEMINI_KEY);
-      geminiModel = genAI.getGenerativeModel({
+      geminiModels.es = genAI.getGenerativeModel({
         model: GEMINI_MODEL,
         systemInstruction: buildSystemPrompt(catalog, 'es'),
       });
-      console.log('[DentalDemo] Gemini model loaded: ' + GEMINI_MODEL);
+      geminiModels.en = genAI.getGenerativeModel({
+        model: GEMINI_MODEL,
+        systemInstruction: buildSystemPrompt(catalog, 'en'),
+      });
+      geminiModel = geminiModels.es;
+      console.log('[DentalDemo] Gemini models loaded (es + en): ' + GEMINI_MODEL);
     } catch (err) {
       console.error('[DentalDemo] Failed to init Gemini:', err.message);
     }
@@ -129,8 +139,20 @@ function initGemini() {
 initGemini();
 
 // Test hook: inject a fake model (tests only, never in production).
+// Sets the same fake for both languages, as before.
 function __setGeminiModel(model) {
+  geminiModels.es = model;
+  geminiModels.en = model;
   geminiModel = model;
+}
+
+// Test hook: inject a fake model for one language only, so tests
+// can prove /api/chat picks the model matching the request lang.
+function __setGeminiModelForLang(lang, model) {
+  if (lang === 'en' || lang === 'es') {
+    geminiModels[lang] = model;
+    if (lang === 'es') geminiModel = model;
+  }
 }
 
 // ── In-memory chat sessions ────────────────────────────────────
@@ -189,7 +211,7 @@ app.post('/api/chat', async function (req, res) {
   if (!message || typeof message !== 'string' || !message.trim()) {
     return res.status(400).json({ error: 'message is required' });
   }
-  if (!geminiModel) {
+  if (!geminiModels.es && !geminiModels.en) {
     return res.status(503).json({ error: 'AI backend not configured — missing GEMINI_API_KEY' });
   }
 
@@ -198,6 +220,12 @@ app.post('/api/chat', async function (req, res) {
   // the page toggle. It travels with the session so the rule
   // engine and Gemini answer in the same language.
   var lang = (body.lang === 'en') ? 'en' : 'es';
+  // The model for THIS request's language — never the other
+  // language's model (its system instruction would win).
+  var modelForLang = geminiModels[lang] || geminiModels.es;
+  if (!modelForLang) {
+    return res.status(503).json({ error: 'AI backend not configured — missing GEMINI_API_KEY' });
+  }
   var session = getChatSession(sid, lang);
   session.conversation.lang = lang;
 
@@ -216,7 +244,7 @@ app.post('/api/chat', async function (req, res) {
     '- rule-engine draft answer (same facts, your wording may differ): ' + rule.text + '\n' +
     'Answer the visitor message below in ' + langName + ', keeping every number and fact above exactly.';
   try {
-    var chat = geminiModel.startChat({ history: session.geminiHistory });
+    var chat = modelForLang.startChat({ history: session.geminiHistory });
     var result = await chat.sendMessage(context + '\n\nVisitor message: ' + message);
     var text = result.response.text().trim() || rule.text;
     session.geminiHistory.push({ role: 'user', parts: [{ text: message }] });
@@ -270,10 +298,11 @@ app.get('/api/catalog', function (_req, res) {
 // ── GET /api/health ────────────────────────────────────────────
 
 app.get('/api/health', function (_req, res) {
+  var hasGemini = !!(geminiModels.es || geminiModels.en);
   res.json({
     status: 'ok',
-    gemini: !!geminiModel,
-    model: geminiModel ? GEMINI_MODEL : null,
+    gemini: hasGemini,
+    model: hasGemini ? GEMINI_MODEL : null,
   });
 });
 
@@ -292,4 +321,5 @@ module.exports = app;
 module.exports.buildSystemPrompt = buildSystemPrompt;
 module.exports.answerWithRules = answerWithRules;
 module.exports.__setGeminiModel = __setGeminiModel;
+module.exports.__setGeminiModelForLang = __setGeminiModelForLang;
 module.exports.GEMINI_MODEL = GEMINI_MODEL;
