@@ -23,6 +23,15 @@
  * carries `onsubmit="return false;"` in the HTML, so even if the
  * script failed, sending can never reload the page.
  *
+ * TAP-TO-BOOK (v3): after every bot reply the panel under the
+ * chat shows the buttons for the current booking step (service /
+ * day / time / yes-no) plus a "Step N of 5" progress indicator,
+ * so the whole booking can be done by tapping. Every button
+ * sends its message through sendMessage as if typed. When the
+ * backend answers, the server returns `step` + `bookingDay` and
+ * the local flow syncs from them (syncFromServer), because the
+ * local conversation would otherwise stay at 'idle'.
+ *
  * Pure helpers (buildPayload, renderCardHtml, QUICK_REPLIES,
  * UI_TEXTS) are exported for tests; the DOM controller only runs
  * in the browser.
@@ -120,6 +129,13 @@
       cardReminder: 'Recordatorio',
       cardReminderYes: 'Sí — día antes',
       cardReminderNo: 'No',
+      stepOf: 'Paso {n} de 5',
+      stepNames: ['Servicio', 'Día', 'Hora', 'Tus datos', 'Confirmación'],
+      today: 'Hoy',
+      tomorrow: 'Mañana',
+      yes: 'Sí',
+      no: 'No',
+      bookAnother: 'Reservar otra cita',
     },
     en: {
       docTitle: 'Bright Smile Dental — Miami | Book in seconds',
@@ -158,6 +174,13 @@
       cardReminder: 'Reminder',
       cardReminderYes: 'Yes — day before',
       cardReminderNo: 'No',
+      stepOf: 'Step {n} of 5',
+      stepNames: ['Service', 'Day', 'Time', 'Your details', 'Confirmation'],
+      today: 'Today',
+      tomorrow: 'Tomorrow',
+      yes: 'Yes',
+      no: 'No',
+      bookAnother: 'Book another appointment',
     },
   };
 
@@ -223,6 +246,7 @@
     var form = document.getElementById('chat-form');
     var input = document.getElementById('chat-input');
     var chipsEl = document.getElementById('chat-chips');
+    var actionsEl = document.getElementById('chat-actions');
     var grid = document.getElementById('services-grid');
     var headerHours = document.getElementById('header-hours');
     var infoHours = document.getElementById('info-hours');
@@ -288,6 +312,138 @@
       });
     }
 
+    // ── Tap-to-book actions ──────────────────────────────────
+    // The booking flow must be doable by tapping, not typing:
+    // after every bot reply the panel below the chat shows the
+    // buttons for the current step (service / day / time / yes-no)
+    // plus a "Step N of 5" progress indicator. Every button sends
+    // its message through sendMessage, exactly as if the visitor
+    // had typed it, so the backend and the local fallback see the
+    // same text ("mañana", "10 AM", "sí") and advance the same way.
+    //
+    // Progress steps (5, visitor-facing): 1 service, 2 day,
+    // 3 time, 4 details (name + phone, typed), 5 confirmation
+    // (reminder). `done` shows the progress complete.
+    var BOOKING_STEPS = ['service', 'day', 'time', 'name', 'phone', 'reminder', 'done'];
+
+    function stepIndex(step) {
+      if (step === 'service') return 1;
+      if (step === 'day') return 2;
+      if (step === 'time') return 3;
+      if (step === 'name' || step === 'phone') return 4;
+      if (step === 'reminder' || step === 'done') return 5;
+      return 0;
+    }
+
+    // 'YYYY-MM-DD' (from the server) back to a local Date, without
+    // any timezone shift (new Date('2026-12-10') would parse as UTC).
+    function parseBookingDay(iso) {
+      if (typeof iso !== 'string') return null;
+      var parts = iso.split('-');
+      if (parts.length !== 3) return null;
+      var d = new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10));
+      return isNaN(d.getTime()) ? null : d;
+    }
+
+    function makeActionButton(label, msg) {
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'action-btn';
+      btn.setAttribute('data-msg', msg);
+      btn.textContent = label;
+      return btn;
+    }
+
+    // Day choices: today / tomorrow (only when the clinic is
+    // open that day) plus the next open days after tomorrow, up
+    // to 5 buttons. The message sent is the weekday name, which
+    // parseDay resolves to the nearest upcoming that weekday.
+    function dayOptions() {
+      var options = [];
+      var today = bookingLib.clinicToday();
+      if (catalog.isOpenDay(today.getDay())) {
+        options.push({ label: T().today, msg: (lang === 'en') ? 'today' : 'hoy' });
+      }
+      var tom = bookingLib.addDays(today, 1);
+      if (catalog.isOpenDay(tom.getDay())) {
+        options.push({ label: T().tomorrow, msg: (lang === 'en') ? 'tomorrow' : 'mañana' });
+      }
+      var d = bookingLib.addDays(today, 2);
+      var names = (lang === 'es') ? bookingLib.WEEKDAYS_ES : bookingLib.WEEKDAYS;
+      while (options.length < 5) {
+        if (catalog.isOpenDay(d.getDay())) {
+          options.push({ label: bookingLib.shortDayLabel(d, lang), msg: names[d.getDay()] });
+        }
+        d = bookingLib.addDays(d, 1);
+      }
+      return options;
+    }
+
+    function renderActions() {
+      if (!actionsEl) return;
+      actionsEl.innerHTML = '';
+      var step = conversation.step;
+      if (BOOKING_STEPS.indexOf(step) === -1) return;
+      var idx = stepIndex(step);
+
+      var progress = document.createElement('div');
+      progress.className = 'booking-progress';
+      var dots = document.createElement('span');
+      dots.className = 'progress-dots';
+      var i;
+      for (i = 1; i <= 5; i++) {
+        var dot = document.createElement('i');
+        if (i <= idx) dot.className = 'on';
+        dots.appendChild(dot);
+      }
+      var label = document.createElement('span');
+      label.className = 'progress-label';
+      label.textContent = T().stepOf.replace('{n}', idx) + ' · ' + T().stepNames[idx - 1];
+      progress.appendChild(dots);
+      progress.appendChild(label);
+      actionsEl.appendChild(progress);
+
+      var row = document.createElement('div');
+      row.className = 'actions-row';
+      if (step === 'service') {
+        catalog.listServices().forEach(function (s) {
+          var msg = (lang === 'en')
+            ? 'I want to book a ' + catalog.serviceName(s, 'en').toLowerCase()
+            : 'Quiero reservar: ' + catalog.serviceName(s, 'es');
+          row.appendChild(makeActionButton(catalog.serviceName(s, lang), msg));
+        });
+      } else if (step === 'day') {
+        dayOptions().forEach(function (o) {
+          row.appendChild(makeActionButton(o.label, o.msg));
+        });
+      } else if (step === 'time') {
+        var day = conversation.booking.day || bookingLib.clinicToday();
+        bookingLib.timeSlots(day, catalog).forEach(function (slot) {
+          row.appendChild(makeActionButton(slot.label, slot.label));
+        });
+      } else if (step === 'reminder') {
+        row.appendChild(makeActionButton(T().yes, (lang === 'en') ? 'yes' : 'sí'));
+        row.appendChild(makeActionButton(T().no, 'no'));
+      } else if (step === 'done') {
+        row.appendChild(makeActionButton(T().bookAnother,
+          (lang === 'en') ? 'I want to book an appointment' : 'Quiero reservar una cita'));
+      }
+      // name / phone: nothing to tap — the visitor types those.
+      if (row.children.length > 0) actionsEl.appendChild(row);
+    }
+
+    // Sync the local flow with the server's booking state, so the
+    // tap buttons follow the step even when Gemini answers (the
+    // local conversation would otherwise stay at 'idle').
+    function syncFromServer(data) {
+      if (!data) return;
+      if (typeof data.step === 'string' && BOOKING_STEPS.indexOf(data.step) !== -1) {
+        conversation.step = data.step;
+      }
+      var day = parseBookingDay(data.bookingDay);
+      if (day) conversation.booking.day = day;
+    }
+
     // Services grid from the catalogue (single source of truth).
     // The whole card is clickable: it starts booking that service.
     function renderServices() {
@@ -308,7 +464,6 @@
             ? 'I want to book a ' + catalog.serviceName(s, 'en').toLowerCase()
             : 'Quiero reservar: ' + catalog.serviceName(s, 'es');
           sendMessage(bookMsg);
-          input.focus();
         });
         grid.appendChild(card);
       });
@@ -341,6 +496,7 @@
       if (infoInsurance) infoInsurance.textContent = catalog.insuranceLabel(lang);
       renderChips();
       renderServices();
+      renderActions();
       setLiveMode(liveMode);
       if (messagesEl.children.length === 0) {
         addMessage(T().greeting, 'bot');
@@ -371,12 +527,15 @@
         setLiveMode(true);
         addMessage(data.text || data.reply, 'bot');
         if (data.card) addCard(data.card);
+        syncFromServer(data);
+        renderActions();
       }).catch(function () {
         if (typing.remove) typing.remove();
         setLiveMode(false);
         var reply = fallbackAnswer(text);
         addMessage(reply.text, 'bot');
         if (reply.card) addCard(reply.card);
+        renderActions();
       });
     }
 
@@ -392,6 +551,18 @@
       var btn = ev.target.closest('button[data-msg]');
       if (btn) sendMessage(btn.getAttribute('data-msg'));
     });
+
+    // Tap-to-book buttons: clear them at once (no double taps)
+    // and let the reply re-render the next step's buttons.
+    if (actionsEl) {
+      actionsEl.addEventListener('click', function (ev) {
+        var btn = ev.target.closest('button[data-msg]');
+        if (!btn) return;
+        var msg = btn.getAttribute('data-msg');
+        actionsEl.innerHTML = '';
+        sendMessage(msg);
+      });
+    }
 
     var toggles = document.querySelectorAll('[data-lang]');
     var j;

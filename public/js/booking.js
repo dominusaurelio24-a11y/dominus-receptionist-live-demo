@@ -27,7 +27,8 @@
 
   var WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
   var WEEKDAYS_ES = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
-  var WEEKDAY_SHORT = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
+  var WEEKDAY_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  var WEEKDAY_SHORT_ES = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
   var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June',
     'July', 'August', 'September', 'October', 'November', 'December'];
   var MONTHS_ES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio',
@@ -121,6 +122,40 @@
     return WEEKDAYS[date.getDay()] + ', ' +
       MONTHS[date.getMonth()] +
       ' ' + date.getDate() + ', ' + date.getFullYear();
+  }
+
+  // Short day label for the tap-to-pick day buttons, e.g.
+  // "jue 11 dic" / "Thu, Dec 11". Used by the chat UI; the
+  // message sent is still the weekday name, which parseDay
+  // resolves to the nearest upcoming that weekday.
+  function shortDayLabel(date, lang) {
+    if (lang === 'es') {
+      return WEEKDAY_SHORT_ES[date.getDay()] + ' ' + date.getDate() +
+        ' ' + MONTHS_ES[date.getMonth()].slice(0, 3);
+    }
+    return WEEKDAY_SHORT[date.getDay()] + ', ' +
+      MONTHS[date.getMonth()].slice(0, 3) + ' ' + date.getDate();
+  }
+
+  // Hourly time slots inside the clinic hours for `day`, e.g.
+  // Mon–Fri 08:00–18:00 → 10 slots (8 AM … 5 PM); Saturday
+  // 09:00–14:00 → 5 slots (9 AM … 1 PM); Sunday → []. Each
+  // slot label ("10 AM") is sent to the flow as the visitor
+  // message, so parseTime accepts it unchanged.
+  function timeSlots(day, catalog) {
+    var dh = catalog.hoursForDay(day.getDay());
+    if (!dh) return [];
+    var openH = parseInt(dh.open.split(':')[0], 10);
+    var closeH = parseInt(dh.close.split(':')[0], 10);
+    var slots = [];
+    var h;
+    for (h = openH; h < closeH; h++) {
+      var labelH = h % 12 === 0 ? 12 : h % 12;
+      var label = labelH + ':00 ' + (h < 12 ? 'AM' : 'PM');
+      var hh = h < 10 ? '0' + h : '' + h;
+      slots.push({ time24: hh + ':00', label: label });
+    }
+    return slots;
   }
 
   // Parse "today"/"hoy", "tomorrow"/"mañana", a weekday name, or
@@ -450,9 +485,14 @@
   return {
     WEEKDAYS: WEEKDAYS,
     WEEKDAYS_ES: WEEKDAYS_ES,
+    WEEKDAY_SHORT: WEEKDAY_SHORT,
+    WEEKDAY_SHORT_ES: WEEKDAY_SHORT_ES,
     DEFAULT_LANG: DEFAULT_LANG,
     CLINIC_TIME_ZONE: CLINIC_TIME_ZONE,
     clinicToday: clinicToday,
+    addDays: addDays,
+    shortDayLabel: shortDayLabel,
+    timeSlots: timeSlots,
     createConversation: createConversation,
     parseDay: parseDay,
     parseTime: parseTime,
