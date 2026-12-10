@@ -8,7 +8,12 @@
  * browser).
  *
  * Routes:
- *   POST /api/chat    — live-AI chat; returns { text, reply, card, intent, lang, via }
+ *   POST /api/chat    — live-AI chat; returns { text, reply, card, intent, lang, via,
+ *                       step, bookingDay } — `step` is the booking-flow step after this
+ *                       turn and `bookingDay` the chosen day as YYYY-MM-DD (or null),
+ *                       so the browser can draw the tap-to-pick day/time buttons even
+ *                       when Gemini answers (the local conversation would otherwise
+ *                       stay at step 'idle' and the buttons would never appear).
  *   GET  /api/catalog — the demo clinic: services, prices, hours, insurance
  *   GET  /api/health  — { status, gemini, model }
  *
@@ -217,6 +222,18 @@ app.post('/api/chat', async function (req, res) {
     session.geminiHistory.push({ role: 'user', parts: [{ text: message }] });
     session.geminiHistory.push({ role: 'model', parts: [{ text: text }] });
     saveChatSession(sid, session);
+    // Booking state for the browser UI: the tap-to-pick buttons
+    // follow `step`, and the time slots follow `bookingDay`.
+    // The day is formatted from local calendar parts (never
+    // toISOString, which would shift it across timezones).
+    var bd = session.conversation.booking.day;
+    var bookingDay = null;
+    if (bd) {
+      var mm = bd.getMonth() + 1;
+      var dd = bd.getDate();
+      bookingDay = bd.getFullYear() + '-' +
+        (mm < 10 ? '0' + mm : '' + mm) + '-' + (dd < 10 ? '0' + dd : '' + dd);
+    }
     return res.json({
       text: text,
       reply: text,
@@ -225,6 +242,8 @@ app.post('/api/chat', async function (req, res) {
       lang: rule.lang,
       needsHuman: !!rule.needsHuman,
       via: 'gemini',
+      step: session.conversation.step,
+      bookingDay: bookingDay,
     });
   } catch (err) {
     console.error('[DentalDemo] /api/chat Gemini error:', err.message);
