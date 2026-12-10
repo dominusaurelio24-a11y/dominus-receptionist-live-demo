@@ -1,7 +1,10 @@
 /* Bright Smile Dental — live demo. Clean, bright, no dependencies.
    v4: hero background video loop, brighter cheerful palette
    (vivid teal + sky + sunny amber/coral), motion throughout,
-   tap-to-book actions, 44px touch targets, sticky chat on mobile. */
+   tap-to-book actions, 44px touch targets, sticky chat on mobile.
+   v4.2: the 3-card showcase is one compact row of chips above
+   the chat (David, 10 dic 2026 — the cards stole the space
+   needed to read the chat replies). */
 
 * { box-sizing: border-box; }
 
@@ -104,7 +107,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--amber); out
   to { transform: translate(26px, 18px); }
 }
 /* Content sits above the video. */
-.hero-copy, .hero .chat { position: relative; z-index: 1; }
+.hero-copy, .hero .chat, .service-chips { position: relative; z-index: 1; }
 /* Frosted copy panel: crisp text over the moving video. */
 .hero-copy {
   background: rgba(255, 255, 255, .78);
@@ -116,12 +119,13 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--amber); out
   box-shadow: 0 10px 28px rgba(8, 145, 178, .14);
 }
 /* Hero entrance: staggered fade-up on load. */
-.hero-copy > *, .hero .chat { animation: hero-in .6s cubic-bezier(.22, .9, .3, 1) both; }
+.hero-copy > *, .hero .chat, .service-chips { animation: hero-in .6s cubic-bezier(.22, .9, .3, 1) both; }
 .hero-copy > *:nth-child(2) { animation-delay: .08s; }
 .hero-copy > *:nth-child(3) { animation-delay: .16s; }
 .hero-copy > *:nth-child(4) { animation-delay: .24s; }
 .hero-copy > *:nth-child(5) { animation-delay: .32s; }
 .hero .chat { animation-delay: .15s; }
+.service-chips { animation-delay: .1s; }
 @keyframes hero-in {
   from { opacity: 0; transform: translateY(16px); }
   to { opacity: 1; transform: translateY(0); }
@@ -281,66 +285,41 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--amber); out
 .chat-form button:hover { filter: brightness(1.08); box-shadow: 0 6px 16px rgba(249, 115, 22, .45); }
 .chat-form button:active { transform: scale(.97); }
 
-/* ── Services ────────────────────────────────────────────── */
-.services { padding: 26px 0 6px; }
-.services h2, .info h3 { color: var(--teal); }
-.services h2 { margin: 0 0 4px; font-size: 1.6rem; }
-.section-sub { margin: 0 0 18px; color: var(--muted); }
-.services-grid {
-  display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px;
+/* ── Featured services: one compact chip row (v4.2) ──────── */
+/* The 3-card showcase is gone (David, 10 dic 2026): the cards
+   stole the space needed to read the chat replies. One row of
+   chips, ~48 px tall, right above the chat; tapping a chip books
+   that service. Single row on every width — horizontal scroll if
+   the names don't fit, never a tall stack, never page overflow. */
+.service-chips {
+  display: flex; flex-wrap: nowrap; gap: 8px;
+  overflow-x: auto; overflow-y: hidden;
+  padding: 2px 2px 6px;
+  scrollbar-width: thin;
 }
-@media (max-width: 700px) {
-  .services-grid { grid-template-columns: 1fr; }
+.service-chip {
+  flex: 0 0 auto;
+  display: inline-flex; align-items: center; gap: 6px;
+  min-height: 44px; padding: 8px 12px;
+  border: 1px solid var(--teal); background: #fff; color: var(--ink);
+  border-radius: 22px; font-size: .88rem; font-weight: 600;
+  white-space: nowrap; cursor: pointer;
+  box-shadow: 0 2px 8px rgba(8, 145, 178, .12);
+  transition: background .12s ease, transform .12s ease, box-shadow .12s ease;
 }
-.service-card {
-  background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px;
-  cursor: pointer; transition: transform .15s ease, box-shadow .15s ease;
-  position: relative; overflow: hidden;
-  /* Entrance stagger; `backwards` fill so hover transforms
-     still work after the entrance ends. */
-  animation: card-in .45s cubic-bezier(.22, .9, .3, 1) backwards;
+.service-chip .chip-icon { font-size: 1rem; }
+.service-chip .chip-price { font-weight: 800; color: var(--teal); }
+.service-chip:hover { background: var(--teal-soft); transform: translateY(-1px); box-shadow: 0 4px 10px rgba(8, 145, 178, .22); }
+.service-chip:active { transform: scale(.97); }
+@media (min-width: 821px) {
+  /* Desktop: the chips sit in the chat column, pinned to the
+     bottom of the copy's row — directly above the chat box. */
+  .service-chips { grid-column: 2; grid-row: 1; align-self: end; }
+  .hero .chat { grid-column: 2; grid-row: 2; }
 }
-.services-grid .service-card:nth-child(2) { animation-delay: .05s; }
-.services-grid .service-card:nth-child(3) { animation-delay: .1s; }
-.services-grid .service-card:nth-child(4) { animation-delay: .15s; }
-.services-grid .service-card:nth-child(5) { animation-delay: .2s; }
-.services-grid .service-card:nth-child(6) { animation-delay: .25s; }
-.services-grid .service-card:nth-child(7) { animation-delay: .3s; }
-.services-grid .service-card:nth-child(n+8) { animation-delay: .35s; }
-@keyframes card-in {
-  from { opacity: 0; transform: translateY(14px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-.service-card::before {
-  content: ''; position: absolute; top: 0; left: 0; right: 0; height: 4px;
-  background: linear-gradient(90deg, var(--teal), var(--sky), var(--sunny));
-  opacity: 0; transition: opacity .12s ease;
-}
-.service-card:hover { transform: translateY(-4px); box-shadow: 0 12px 26px rgba(8, 145, 178, .22); }
-.service-card:hover::before { opacity: 1; }
-.service-card:hover .icon { animation: icon-wiggle .5s ease-in-out; }
-@keyframes icon-wiggle {
-  0%, 100% { transform: rotate(0deg); }
-  25% { transform: rotate(-8deg) scale(1.06); }
-  75% { transform: rotate(8deg) scale(1.06); }
-}
-.service-card:active { transform: scale(.98); }
-.service-card .icon {
-  width: 40px; height: 40px; border-radius: 12px;
-  display: flex; align-items: center; justify-content: center;
-  font-size: 1.3rem; background: var(--teal-soft);
-}
-.service-card h3 { margin: 8px 0 2px; font-size: 1rem; }
-.service-card p { margin: 0 0 6px; font-size: .88rem; color: var(--muted); }
-.service-card .price { font-weight: 800; color: var(--teal); }
-.service-card .meta { font-size: .82rem; color: #64748b; }
-.service-card button {
-  margin-top: 8px; border: 1px solid var(--teal); background: #fff; color: var(--teal);
-  border-radius: 8px; padding: 8px 12px; min-height: 44px; font-size: .88rem; font-weight: 700; cursor: pointer;
-}
-.service-card button:hover { background: var(--teal-soft); }
 
 /* ── Info ────────────────────────────────────────────────── */
+.info h3 { color: var(--teal); }
 .info {
   display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
   gap: 14px; padding: 18px 0 30px;
