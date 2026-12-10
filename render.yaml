@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: dominus-receptionist-demo-backend
+    runtime: node
+    region: oregon
+    plan: free
+    rootDir: server
+    buildCommand: npm install
+    startCommand: node server.js
+    envVars:
+      - key: GEMINI_API_KEY
+        sync: false          # Set manually in Render dashboard — never committed
+      - key: GEMINI_MODEL
+        value: "gemini-flash-lite-latest"
+      - key: PORT
+        value: "3000"
