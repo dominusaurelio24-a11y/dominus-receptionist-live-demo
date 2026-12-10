@@ -96,9 +96,9 @@
       docTitle: 'Bright Smile Dental — Miami | Reserva en segundos',
       heroTitle: 'Tu sonrisa, nuestra prioridad.',
       heroLede: 'La clínica dental amiga de Miami, en la Calle Ocho. Reserva tu cita en segundos — nuestra recepcionista con IA está aquí 24/7.',
-      heroPoint1: '✓ Citas en la misma semana',
-      heroPoint2: '✓ La mayoría de los seguros PPO aceptados',
-      heroPoint3: '✓ Urgencias el mismo día',
+      heroPoint1: 'Citas en la misma semana',
+      heroPoint2: 'La mayoría de los seguros PPO aceptados',
+      heroPoint3: 'Urgencias el mismo día',
       demoNote: 'Demo en vivo — clínica ficticia. Prueba la recepcionista: pregunta un precio, el horario o reserva una cita. No se reserva ninguna cita real ni se cobra nada.',
       curiosityTitle: '¿Sabías que…?',
       curiosityText: 'La mayoría de las caries no duelen hasta que ya es tarde. Una revisión a tiempo lo cambia todo — pregúntame por la limpieza.',
@@ -141,9 +141,9 @@
       docTitle: 'Bright Smile Dental — Miami | Book in seconds',
       heroTitle: 'Your smile, our priority.',
       heroLede: 'Miami\'s friendly dental clinic on Calle Ocho. Book your appointment in seconds — our AI receptionist is here 24/7.',
-      heroPoint1: '✓ Same-week appointments',
-      heroPoint2: '✓ Most PPO insurance accepted',
-      heroPoint3: '✓ Emergency visits the same day',
+      heroPoint1: 'Same-week appointments',
+      heroPoint2: 'Most PPO insurance accepted',
+      heroPoint3: 'Emergency visits the same day',
       demoNote: 'Live demo — fictional clinic. Try the receptionist: ask for a price, our hours, or book an appointment. No real appointment is booked and no payment is taken.',
       curiosityTitle: 'Did you know…?',
       curiosityText: 'Most cavities don\'t hurt until it\'s too late. A check-up in time changes everything — ask me about a cleaning.',
@@ -446,10 +446,13 @@
 
     // Services grid from the catalogue (single source of truth).
     // The whole card is clickable: it starts booking that service.
+    // The page shows only the 3 most relevant services, compact
+    // (David, 10 dic 2026); the chat can still book all 8.
+    var FEATURED_SERVICES = 3;
     function renderServices() {
       if (!grid) return;
       grid.innerHTML = '';
-      catalog.listServices().forEach(function (s) {
+      catalog.listServices().slice(0, FEATURED_SERVICES).forEach(function (s) {
         var card = document.createElement('div');
         card.className = 'service-card';
         card.innerHTML =
