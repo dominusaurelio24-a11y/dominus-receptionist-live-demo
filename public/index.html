@@ -25,13 +25,23 @@
 
   <main class="wrap">
     <section class="hero">
+      <!-- v4: background video loop (muted, autoplay, playsinline) with
+           a light scrim + frosted copy panel so the text stays crisp. -->
+      <div class="hero-media" aria-hidden="true">
+        <video class="hero-video" autoplay muted loop playsinline preload="metadata" poster="media/hero-clinic-poster.jpg">
+          <source src="media/hero-clinic.mp4" type="video/mp4" />
+        </video>
+        <div class="hero-scrim"></div>
+        <span class="hero-blob blob-a"></span>
+        <span class="hero-blob blob-b"></span>
+      </div>
       <div class="hero-copy">
         <h1 data-i18n="heroTitle">Tu sonrisa, nuestra prioridad.</h1>
         <p class="lede" data-i18n="heroLede">La clínica dental amiga de Miami, en la Calle Ocho. Reserva tu cita en segundos — nuestra recepcionista con IA está aquí 24/7.</p>
         <ul class="hero-points">
-          <li data-i18n="heroPoint1">✓ Citas en la misma semana</li>
-          <li data-i18n="heroPoint2">✓ La mayoría de los seguros PPO aceptados</li>
-          <li data-i18n="heroPoint3">✓ Urgencias el mismo día</li>
+          <li data-i18n="heroPoint1">Citas en la misma semana</li>
+          <li data-i18n="heroPoint2">La mayoría de los seguros PPO aceptados</li>
+          <li data-i18n="heroPoint3">Urgencias el mismo día</li>
         </ul>
         <p class="demo-note" data-i18n="demoNote">Demo en vivo — clínica ficticia. Prueba la recepcionista: pregunta un precio, el horario o reserva una cita. No se reserva ninguna cita real ni se cobra nada.</p>
         <aside class="curiosity">
@@ -72,13 +82,13 @@
       </div>
     </section>
 
-    <section class="services">
+    <section class="services" data-reveal>
       <h2 data-i18n="servicesTitle">Nuestros servicios y precios</h2>
       <p class="section-sub" data-i18n="servicesSub">Precios transparentes, sin sorpresas. Pregúntale a la recepcionista por cualquiera de ellos — o reserva desde el chat.</p>
       <div class="services-grid" id="services-grid"></div>
     </section>
 
-    <section class="info">
+    <section class="info" data-reveal>
       <div class="info-card">
         <h3 data-i18n="infoHoursTitle">🕐 Horario</h3>
         <p id="info-hours">Lunes a viernes, 8:00 AM – 6:00 PM; sábado, 9:00 AM – 2:00 PM. Domingo cerrado.</p>
@@ -99,6 +109,7 @@
     <div class="wrap">
       <p><strong>Bright Smile Dental</strong> — 1234 SW 8th Street, Miami, FL 33135 · (305) 555-0147</p>
       <p class="fine" data-i18n="footerFine">Demo en vivo de DOMINUS. Clínica ficticia: servicios, precios, horarios y dirección son datos de demostración. La recepcionista solo reserva citas de demostración — ninguna cita es real y nunca se cobra nada.</p>
+      <p class="fine">Vídeo de fondo: Tima Miroshnichenko en Pexels (licencia gratuita).</p>
     </div>
   </footer>
 
@@ -106,5 +117,6 @@
   <script src="js/booking.js"></script>
   <script src="js/agent.js"></script>
   <script src="js/chat.js"></script>
+  <script src="js/motion.js"></script>
 </body>
 </html>
