@@ -78,6 +78,8 @@ function makeEl(tag) {
       this._html = String(v);
       this.children = [];
       this._button = null;
+      // Like a real browser, textContent is the visible text.
+      this._text = String(v).replace(/<[^>]*>/g, '');
       if (v.indexOf('<button') !== -1) {
         var b = makeEl('button');
         this._button = b;
@@ -455,5 +457,52 @@ describe('initBrowser (real browser code, stub DOM)', function () {
     var dayBtns = actionButtons(doc);
     assert.equal(dayBtns[0].textContent, 'Today');
     assert.equal(dayBtns[1].textContent, 'Tomorrow');
+  });
+});
+
+// ── renderInline (chat markdown, David 10 dic 2026) ────────────
+
+describe('renderInline (chat markdown)', function () {
+  test('bold, italic, plain text and escaping', function () {
+    var env = loadDemo();
+    var renderInline = env.sandbox.DentalChat.renderInline;
+    assert.equal(
+      renderInline('**Limpieza y examen dental:** $89'),
+      '<strong>Limpieza y examen dental:</strong> $89');
+    assert.equal(
+      renderInline('*rápido* y seguro'),
+      '<em>rápido</em> y seguro');
+    assert.equal(renderInline('sin formato'), 'sin formato');
+    assert.equal(
+      renderInline('<script>alert(1)</script>'),
+      '&lt;script&gt;alert(1)&lt;/script&gt;');
+    assert.equal(
+      renderInline('**a** y **b**'),
+      '<strong>a</strong> y <strong>b</strong>');
+  });
+
+  test('bot reply with markdown renders bold in the DOM', async function () {
+    var env = loadDemo({
+      fetchResponder: function () {
+        return {
+          text: '**Limpieza y examen dental:** $89, *sin dolor*.',
+          reply: '**Limpieza y examen dental:** $89, *sin dolor*.',
+          card: null,
+          intent: 'other',
+        };
+      },
+    });
+    var doc = env.doc;
+    submitForm(doc, '¿Cuánto cuesta la limpieza?');
+    await flush();
+    var messages = doc._byId['chat-messages'];
+    var bot = messages.children.filter(function (c) {
+      return c.className.indexOf('bot') !== -1 && c.className.indexOf('typing') === -1;
+    }).pop();
+    assert.ok(bot, 'bot reply expected');
+    assert.ok(bot._html.indexOf('<strong>Limpieza y examen dental:</strong>') !== -1, bot._html);
+    assert.ok(bot._html.indexOf('<em>sin dolor</em>') !== -1, bot._html);
+    assert.ok(bot._html.indexOf('**') === -1, 'no literal asterisks left');
+    assert.ok(bot.textContent.indexOf('Limpieza y examen dental: $89') !== -1, bot.textContent);
   });
 });
