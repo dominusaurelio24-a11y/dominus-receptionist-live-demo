@@ -19,10 +19,12 @@ var catalog = require('../public/js/catalog.js');
 var booking = require('../public/js/booking.js');
 var agentLib = require('../public/js/agent.js');
 
-function freshAgent() {
+function freshAgent(lang) {
   return {
     agent: agentLib.createAgent(catalog, booking),
-    conv: booking.createConversation('t-agent'),
+    // Legacy English tests run with an explicit 'en' conversation;
+    // the product default is Spanish (see the 'Spanish (es)' block).
+    conv: booking.createConversation('t-agent', lang || 'en'),
   };
 }
 
@@ -178,6 +180,90 @@ describe('answers', function () {
     var r = f.agent.answer('Hi, how much is whitening?', f.conv);
     assert.equal(r.intent, 'price');
     assert.ok(r.text.indexOf('$199') !== -1);
+  });
+});
+
+// ── Spanish (es): the product default ────────────────────────
+
+describe('Spanish (es)', function () {
+  test('default conversation language is Spanish', function () {
+    assert.equal(booking.createConversation('t-lang').lang, 'es');
+    var f = { agent: agentLib.createAgent(catalog, booking), conv: booking.createConversation('t-es') };
+    var r = f.agent.answer('Hola', f.conv);
+    assert.equal(r.lang, 'es');
+    assert.ok(r.text.indexOf('Sofía') !== -1);
+  });
+
+  test('Spanish intents: greeting, price, hours, insurance, booking, human, cancel', function () {
+    assert.equal(agentLib.detectIntent('Hola'), 'greeting');
+    assert.equal(agentLib.detectIntent('¿Cuánto cuesta una limpieza?'), 'price');
+    assert.equal(agentLib.detectIntent('¿Cuál es el horario?'), 'hours');
+    assert.equal(agentLib.detectIntent('¿Aceptan seguro?'), 'insurance');
+    assert.equal(agentLib.detectIntent('Quiero reservar una cita'), 'booking');
+    assert.equal(agentLib.detectIntent('Quiero hablar con una persona'), 'human');
+    assert.equal(agentLib.detectIntent('Quiero cancelar mi cita'), 'cancel');
+  });
+
+  test('Spanish price answer quotes $89 and the service in Spanish', function () {
+    var f = freshAgent('es');
+    var r = f.agent.answer('¿Cuánto cuesta una limpieza?', f.conv);
+    assert.equal(r.intent, 'price');
+    assert.equal(r.lang, 'es');
+    assert.ok(r.text.indexOf('$89') !== -1, r.text);
+    assert.ok(r.text.indexOf('Limpieza y examen dental') !== -1, r.text);
+    assert.ok(r.text.indexOf('60 minutos') !== -1, r.text);
+  });
+
+  test('Spanish hours answer states the hours in Spanish', function () {
+    var f = freshAgent('es');
+    var r = f.agent.answer('¿Cuál es el horario?', f.conv);
+    assert.equal(r.intent, 'hours');
+    assert.ok(r.text.indexOf('Lunes') !== -1);
+    assert.ok(r.text.indexOf('Domingo cerrado') !== -1);
+  });
+
+  test('Spanish insurance answer mentions PPO', function () {
+    var f = freshAgent('es');
+    var r = f.agent.answer('¿Aceptan seguro?', f.conv);
+    assert.equal(r.intent, 'insurance');
+    assert.ok(r.text.indexOf('PPO') !== -1);
+    assert.ok(r.text.indexOf('verificamos tu cobertura') !== -1);
+  });
+
+  test('Spanish full booking ends with a confirmation card in Spanish', function () {
+    var f = freshAgent('es');
+    // Wednesday, December 9, 2026 — so "mañana" is Thursday the 10th.
+    var NOW = new Date(2026, 11, 9);
+    var steps = [
+      'Quiero reservar una cita',
+      'limpieza',
+      'mañana',
+      '10 AM',
+      'María',
+      '3055550123',
+      'sí',
+    ];
+    var last = null;
+    steps.forEach(function (msg) { last = f.agent.answer(msg, f.conv, { now: NOW }); });
+    assert.equal(last.intent, 'booking');
+    assert.equal(last.lang, 'es');
+    assert.ok(last.card, 'confirmation card expected');
+    assert.equal(last.card.service, 'Limpieza y examen dental');
+    assert.equal(last.card.day, 'jueves, 10 de diciembre de 2026');
+    assert.equal(last.card.time, '10:00 AM');
+    assert.equal(last.card.name, 'María');
+    assert.equal(last.card.reminder, true);
+    assert.ok(/^BSD-\d{4}$/.test(last.card.ref));
+    assert.ok(last.text.indexOf(last.card.ref) !== -1);
+    assert.equal(f.conv.step, 'done');
+  });
+
+  test('"Quiero reservar una limpieza" skips straight to the day step', function () {
+    var f = freshAgent('es');
+    var r = f.agent.answer('Quiero reservar una limpieza', f.conv);
+    assert.equal(r.intent, 'booking');
+    assert.equal(f.conv.step, 'day');
+    assert.ok(r.text.indexOf('jueves') !== -1 || r.text.indexOf('día') !== -1, r.text);
   });
 });
 

@@ -20,6 +20,16 @@ var catalog = require('../public/js/catalog.js');
 // Wednesday, December 9, 2026.
 var NOW = new Date(2026, 11, 9);
 
+// Legacy English flow tests run with an explicit 'en' conversation;
+// the product default is Spanish (see the 'Spanish flow' block).
+function startFlow(lang) {
+  var conv = booking.createConversation('t1', lang || 'en');
+  var first = booking.startBooking(conv);
+  assert.equal(conv.step, 'service');
+  assert.ok(first.indexOf('Which service') !== -1 || first.indexOf('Qué servicio') !== -1);
+  return conv;
+}
+
 // ── Day parsing ──────────────────────────────────────────────
 
 describe('parseDay', function () {
@@ -162,14 +172,6 @@ describe('generateRef', function () {
 // ── Full flow ────────────────────────────────────────────────
 
 describe('booking flow', function () {
-  function startFlow() {
-    var conv = booking.createConversation('t1');
-    var first = booking.startBooking(conv);
-    assert.equal(conv.step, 'service');
-    assert.ok(first.indexOf('Which service') !== -1);
-    return conv;
-  }
-
   test('books a cleaning end to end and returns a confirmation card', function () {
     var conv = startFlow();
     var r1 = booking.advance(conv, 'cleaning', catalog, { now: NOW });
@@ -292,11 +294,85 @@ describe('booking flow', function () {
   });
 });
 
+// ── Spanish flow (es): the product default ───────────────────
+
+describe('Spanish flow', function () {
+  test('default conversation language is Spanish', function () {
+    assert.equal(booking.createConversation('t-def').lang, 'es');
+    assert.equal(booking.DEFAULT_LANG, 'es');
+  });
+
+  test('formatDay in Spanish', function () {
+    assert.equal(booking.formatDay(new Date(2026, 11, 10), 'es'), 'jueves, 10 de diciembre de 2026');
+    assert.equal(booking.formatDay(new Date(2026, 11, 10), 'en'), 'Thursday, December 10, 2026');
+  });
+
+  test('parseDay understands "hoy", "mañana" and Spanish weekdays', function () {
+    assert.equal(booking.parseDay('hoy', NOW).getDate(), 9);
+    assert.equal(booking.parseDay('mañana', NOW).getDate(), 10);
+    assert.equal(booking.parseDay('mañana', NOW).getDay(), 4);
+    assert.equal(booking.parseDay('viernes', NOW).getDate(), 11);
+    assert.equal(booking.parseDay('el próximo lunes', NOW).getDate(), 14);
+    assert.equal(booking.parseDay('miércoles', NOW).getDate(), 9); // today
+  });
+
+  test('parseTime understands "2 de la tarde" and "10 de la mañana"', function () {
+    assert.deepEqual(booking.parseTime('2:30 de la tarde'), { time24: '14:30', label: '2:30 PM' });
+    assert.deepEqual(booking.parseTime('2 de la tarde'), { time24: '14:00', label: '2:00 PM' });
+    assert.deepEqual(booking.parseTime('10 de la mañana'), { time24: '10:00', label: '10:00 AM' });
+    assert.deepEqual(booking.parseTime('8 de la noche'), { time24: '20:00', label: '8:00 PM' });
+  });
+
+  test('books a cleaning end to end in Spanish', function () {
+    var conv = startFlow('es');
+    var r1 = booking.advance(conv, 'limpieza', catalog, { now: NOW });
+    assert.equal(conv.step, 'day');
+    assert.ok(r1.reply.indexOf('desde $89') !== -1, r1.reply);
+    assert.ok(r1.reply.indexOf('Limpieza y examen dental') !== -1, r1.reply);
+
+    var r2 = booking.advance(conv, 'mañana', catalog, { now: NOW });
+    assert.equal(conv.step, 'time');
+    assert.ok(r2.reply.indexOf('jueves, 10 de diciembre de 2026') !== -1, r2.reply);
+
+    var r3 = booking.advance(conv, '10 AM', catalog, { now: NOW });
+    assert.equal(conv.step, 'name');
+    assert.ok(r3.reply.indexOf('10:00 AM') !== -1);
+
+    var r4 = booking.advance(conv, 'María', catalog, { now: NOW });
+    assert.equal(conv.step, 'phone');
+
+    var r5 = booking.advance(conv, '3055550123', catalog, { now: NOW });
+    assert.equal(conv.step, 'reminder');
+    assert.ok(r5.reply.indexOf('recordatorio') !== -1);
+
+    var r6 = booking.advance(conv, 'sí', catalog, { now: NOW, randomFn: function () { return 0.5; } });
+    assert.equal(conv.step, 'done');
+    assert.equal(r6.done, true);
+    assert.ok(r6.card, 'confirmation card expected');
+    assert.equal(r6.card.service, 'Limpieza y examen dental');
+    assert.equal(r6.card.day, 'jueves, 10 de diciembre de 2026');
+    assert.equal(r6.card.time, '10:00 AM');
+    assert.equal(r6.card.name, 'María');
+    assert.equal(r6.card.reminder, true);
+    assert.ok(/^BSD-\d{4}$/.test(r6.card.ref), r6.card.ref);
+    assert.ok(r6.reply.indexOf('¡Listo!') !== -1, r6.reply);
+  });
+
+  test('Sunday is refused in Spanish', function () {
+    var conv = startFlow('es');
+    booking.advance(conv, 'limpieza', catalog, { now: NOW });
+    var r = booking.advance(conv, 'domingo', catalog, { now: NOW });
+    assert.equal(r.ok, false);
+    assert.equal(conv.step, 'day');
+    assert.ok(r.reply.indexOf('domingos estamos cerrados') !== -1, r.reply);
+  });
+});
+
 // ── Cancellation ─────────────────────────────────────────────
 
 describe('cancelBooking', function () {
   test('cancels a confirmed booking and quotes the reference', function () {
-    var conv = booking.createConversation('t2');
+    var conv = booking.createConversation('t2', 'en');
     booking.startBooking(conv);
     booking.advance(conv, 'cleaning', catalog, { now: NOW });
     booking.advance(conv, 'tomorrow', catalog, { now: NOW });
@@ -313,7 +389,7 @@ describe('cancelBooking', function () {
   });
 
   test('cancelling mid-flow stops the booking without a reference', function () {
-    var conv = booking.createConversation('t3');
+    var conv = booking.createConversation('t3', 'en');
     booking.startBooking(conv);
     booking.advance(conv, 'cleaning', catalog, { now: NOW });
     var msg = booking.cancelBooking(conv);
@@ -322,8 +398,25 @@ describe('cancelBooking', function () {
   });
 
   test('cancelling with nothing booked says so', function () {
-    var conv = booking.createConversation('t4');
+    var conv = booking.createConversation('t4', 'en');
     var msg = booking.cancelBooking(conv);
     assert.ok(msg.indexOf('no appointment booked') !== -1);
+  });
+
+  test('cancelling in Spanish quotes the reference in Spanish', function () {
+    var conv = booking.createConversation('t5', 'es');
+    booking.startBooking(conv);
+    booking.advance(conv, 'limpieza', catalog, { now: NOW });
+    booking.advance(conv, 'mañana', catalog, { now: NOW });
+    booking.advance(conv, '10 AM', catalog, { now: NOW });
+    booking.advance(conv, 'María', catalog, { now: NOW });
+    booking.advance(conv, '3055550123', catalog, { now: NOW });
+    var done = booking.advance(conv, 'sí', catalog, { now: NOW });
+    var ref = done.card.ref;
+    var msg = booking.cancelBooking(conv);
+    assert.ok(msg.indexOf(ref) !== -1);
+    assert.ok(msg.indexOf('cancelada') !== -1, msg);
+    assert.equal(conv.confirmed, null);
+    assert.equal(conv.step, 'idle');
   });
 });

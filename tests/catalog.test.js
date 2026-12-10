@@ -29,8 +29,9 @@ describe('Business', function () {
     assert.ok(catalog.BUSINESS.phone.indexOf('555') !== -1);
   });
 
-  test('demo note says no real appointment is booked', function () {
-    assert.ok(catalog.BUSINESS.demoNote.indexOf('No real appointment') !== -1);
+  test('demo note says no real appointment is booked, in both languages', function () {
+    assert.ok(catalog.BUSINESS.demoNote.en.indexOf('No real appointment') !== -1);
+    assert.ok(catalog.BUSINESS.demoNote.es.indexOf('No se reserva ninguna cita real') !== -1);
   });
 });
 
@@ -46,10 +47,19 @@ describe('Hours', function () {
     assert.equal(catalog.hoursForDay(0), null);
   });
 
-  test('label states the hours in English', function () {
+  test('label states the hours in English and Spanish', function () {
     assert.ok(catalog.HOURS.label.en.indexOf('Monday') !== -1);
     assert.ok(catalog.HOURS.label.en.indexOf('Saturday') !== -1);
     assert.ok(catalog.HOURS.label.en.indexOf('Closed Sunday') !== -1);
+    assert.ok(catalog.HOURS.label.es.indexOf('Lunes') !== -1);
+    assert.ok(catalog.HOURS.label.es.indexOf('Domingo cerrado') !== -1);
+  });
+
+  test('hoursLabel and shortHoursLabel follow the language', function () {
+    assert.ok(catalog.hoursLabel('es').indexOf('Lunes') !== -1);
+    assert.ok(catalog.hoursLabel('en').indexOf('Monday') !== -1);
+    assert.ok(catalog.shortHoursLabel('es').indexOf('Lun') !== -1);
+    assert.ok(catalog.shortHoursLabel('en').indexOf('Mon') !== -1);
   });
 
   test('isOpenDay is false only on Sunday', function () {
@@ -65,13 +75,15 @@ describe('Services', function () {
     assert.equal(catalog.listServices().length, 8);
   });
 
-  test('every service has id, English name, price and duration', function () {
+  test('every service has id, English and Spanish name, price and duration', function () {
     catalog.listServices().forEach(function (s) {
       assert.ok(s.id, 'missing id');
-      assert.ok(s.name.en, 'missing name for ' + s.id);
+      assert.ok(s.name.en, 'missing English name for ' + s.id);
+      assert.ok(s.name.es, 'missing Spanish name for ' + s.id);
       assert.equal(typeof s.priceUSD, 'number', 'missing price for ' + s.id);
       assert.ok(s.durationMin > 0, 'missing duration for ' + s.id);
-      assert.ok(s.description.en, 'missing description for ' + s.id);
+      assert.ok(s.description.en, 'missing English description for ' + s.id);
+      assert.ok(s.description.es, 'missing Spanish description for ' + s.id);
       assert.ok(s.keywords.length > 0, 'missing keywords for ' + s.id);
     });
   });
@@ -100,9 +112,19 @@ describe('Services', function () {
     assert.equal(catalog.getService('emergency').priceUSD, 120);
   });
 
-  test('priceLabel shows "from $" for paid services', function () {
+  test('priceLabel shows "from $" for paid services and follows the language', function () {
     assert.equal(catalog.priceLabel(catalog.getService('cleaning-exam')), 'from $89');
     assert.equal(catalog.priceLabel(catalog.getService('whitening')), 'from $199');
+    assert.equal(catalog.priceLabel(catalog.getService('cleaning-exam'), 'es'), 'desde $89');
+    assert.equal(catalog.priceLabel(catalog.getService('implant-consult'), 'es'), 'Consulta gratis');
+  });
+
+  test('serviceName and serviceDescription follow the language', function () {
+    var s = catalog.getService('cleaning-exam');
+    assert.equal(catalog.serviceName(s, 'es'), 'Limpieza y examen dental');
+    assert.equal(catalog.serviceName(s, 'en'), 'Dental Cleaning & Exam');
+    assert.ok(catalog.serviceDescription(s, 'es').indexOf('Limpieza completa') !== -1);
+    assert.ok(catalog.serviceDescription(s, 'en').indexOf('Complete cleaning') !== -1);
   });
 
   test('getService returns null for an unknown id', function () {
@@ -141,6 +163,15 @@ describe('findService', function () {
     assert.equal(catalog.findService('invisalign').id, 'orthodontics-consult');
   });
 
+  test('finds services from Spanish text', function () {
+    assert.equal(catalog.findService('¿Cuánto cuesta una limpieza?').id, 'cleaning-exam');
+    assert.equal(catalog.findService('Quiero un blanqueamiento').id, 'whitening');
+    assert.equal(catalog.findService('Me duele la muela').id, 'root-canal');
+    assert.equal(catalog.findService('Necesito brackets').id, 'orthodontics-consult');
+    assert.equal(catalog.findService('Es una urgencia, me duele mucho').id, 'emergency');
+    assert.equal(catalog.findService('Quiero una revisión').id, 'cleaning-exam');
+  });
+
   test('returns null when no service matches', function () {
     assert.equal(catalog.findService('hello there'), null);
     assert.equal(catalog.findService('what time do you close?'), null);
@@ -153,5 +184,8 @@ describe('Insurance', function () {
   test('says most PPO plans are accepted and coverage is verified first', function () {
     assert.ok(catalog.INSURANCE.label.en.indexOf('PPO') !== -1);
     assert.ok(catalog.INSURANCE.label.en.indexOf('verify your coverage') !== -1);
+    assert.ok(catalog.INSURANCE.label.es.indexOf('PPO') !== -1);
+    assert.ok(catalog.INSURANCE.label.es.indexOf('verificamos tu cobertura') !== -1);
+    assert.ok(catalog.insuranceLabel('es').indexOf('Aceptamos') !== -1);
   });
 });
