@@ -1,7 +1,10 @@
-# Hero background video (v4)
+# Hero background video (v4.3 — reception, real footage)
 
-- File: `hero-clinic.mp4` (960x540, 12 s loop, 224 KB) and poster `hero-clinic-poster.jpg`.
-- Source: Pexels video 5356599, "African American dentist smiling in a bright dental clinic", by Tima Miroshnichenko — https://www.pexels.com/video/a-man-wearing-protective-eyeglasses-5356599/
-- License: Pexels free license (free to use, no attribution required; credit kept in the page footer anyway).
-- The original 4K file (14.6 MB) was re-encoded locally with ffmpeg to 960x540, CRF 28, trimmed to the first 12 s for a light loop. Poster frame taken at 2 s.
-- No cost, no account, no hotlinking: the file is served from the site itself.
+- File: `hero-clinic.mp4` (960x540, 12 s loop, 30 fps, H.264, ~511 KB) and poster `hero-clinic-poster.jpg` (frame at 2 s).
+- Source: Pexels video **4487290** — "Woman Talking to the Receptionist" by **Cedric Fauntleroy**, https://www.pexels.com/video/woman-talking-to-the-receptionist-4487290/ — a receptionist with a tablet greeting a patient at a bright modern clinic reception desk. Pexels free license (no attribution required; credit kept in the footer anyway).
+- Original: 1920x1080, 25 fps, 12.52 s, H.264 (`videos.pexels.com/video-files/4487290/4487290-hd_1920_1080_25fps.mp4`).
+- Why this one: David rejected three earlier backgrounds — the posed talking head (5356599, too still), the code-built cartoon animation (wrong style), and the real treatment close-up (5356404, too clinical/graphic, static tripod camera). This clip is the opposite of all three: a real, warm human interaction at reception — exactly what the demo sells — with a visible camera pan plus the conversation. Measured motion (mean frame-to-frame luma difference, 160x90 gray, 2 fps): **29.7/s**, highest of the three candidates compared (4488800 empty treatment room with a slow tilt: 24.3/s; 4487283 same reception scene, closer cut: 27.4/s but only 7.44 s long, too short for a 12 s slice). No procedures, no drills, no close-ups of mouths, no text overlays, no watermark.
+- Loop: the camera pans in the first ~3 s (motion 74/s) then settles into a stable two-shot (24–26/s) for the rest, so a straight 0–12 s cut would jump hard (mean abs diff 56.5 at the loop point). Instead the clip is a **ping-pong**: the first 6 s forward, then the same 6 s reversed — 12.000 s total, and the loop point matches the start (mean abs diff 3.9, encoding jitter only; mean luma 167.6 at both ends). The camera glides in and back out, which reads as a natural slow background move.
+- Encoding: `ffmpeg -i <original> -filter_complex "[0:v]trim=0:6,setpts=PTS-STARTPTS,fps=30,scale=960:540,format=yuv420p,split[f][r];[r]reverse[rev];[f][rev]concat=n=2:v=1:a=0[out]" -map "[out]" -c:v libx264 -crf 28 -pix_fmt yuv420p -movflags +faststart -an hero-clinic.mp4`; poster: frame at 2 s (`-q:v 3`).
+- Replaces the v4.2 treatment close-up (5356404) per David, 10 Dec 2026: real modern clinic with movement — no procedures, no posed head, no animation.
+- Filenames unchanged, so `index.html` needs no change beyond the footer credit. The video sits behind the frosted copy panel and the chat card.
