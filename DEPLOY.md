@@ -89,17 +89,22 @@ stable, and the one prospects expect). The Render URL works too.
 ## 6. Live verification (mandatory, 3 questions)
 
 With the key set and the service Live, open the demo URL (the Pages
-URL, or the Render URL) and ask in the chat, in this order:
+URL, or the Render URL) and ask in the chat, in this order. The page
+speaks Spanish by default; verify in Spanish first, then switch to
+English with the ES | EN toggle and check one answer there too.
 
-1. **Price:** `How much is a cleaning?`
-   Expected: from $89, about 60 minutes, and an offer to book it.
-2. **Hours:** `What are your hours?`
-   Expected: Monday–Friday 8 AM–6 PM, Saturday 9 AM–2 PM, closed Sunday.
-3. **Booking:** `I want to book an appointment` → answer
-   `cleaning` → `tomorrow` → a time like `10 AM` → a name → a phone
-   number → `yes` to the reminder.
+1. **Price:** `¿Cuánto cuesta una limpieza?`
+   Expected: desde $89, unos 60 minutos, and an offer to book it.
+   (English: `How much is a cleaning?` → from $89, about 60 minutes.)
+2. **Hours:** `¿Cuál es el horario?`
+   Expected: lunes a viernes 8 AM–6 PM, sábado 9 AM–2 PM, domingo cerrado.
+3. **Booking:** `Quiero reservar una cita` → answer
+   `limpieza` → `mañana` → a time like `10 AM` → a name → a phone
+   number → `sí` to the reminder.
    Expected: a confirmation with the service, day, time, name and a
-   reference like `BSD-4821`, plus the reminder confirmation.
+   reference like `BSD-4821`, plus the reminder confirmation. The day
+   for "mañana" must be the clinic's tomorrow in America/New_York
+   (not the server's UTC date).
 
 Check `GET /api/health` on the Render URL returns
 `{"status":"ok","gemini":true,"model":"gemini-flash-lite-latest"}`.
