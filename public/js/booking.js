@@ -26,13 +26,40 @@
   'use strict';
 
   var WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  var WEEKDAYS_ES = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
   var WEEKDAY_SHORT = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
+  var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June',
+    'July', 'August', 'September', 'October', 'November', 'December'];
+  var MONTHS_ES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio',
+    'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+
+  // ── Language ─────────────────────────────────────────────────
+  // The demo speaks Spanish by default ('es'); the visitor (or the
+  // page toggle) picks the language, which travels with the
+  // conversation so every reply, day label and confirmation is in
+  // that language. Prices, hours and the BSD-… reference never change.
+
+  var DEFAULT_LANG = 'es';
+
+  function langOf(conversation, opts) {
+    if (opts && (opts.lang === 'es' || opts.lang === 'en')) return opts.lang;
+    if (conversation && (conversation.lang === 'es' || conversation.lang === 'en')) return conversation.lang;
+    return DEFAULT_LANG;
+  }
+
+  function stripAccents(text) {
+    return (text || '').toLowerCase()
+      .replace(/[áàä]/g, 'a').replace(/[éèë]/g, 'e')
+      .replace(/[íìï]/g, 'i').replace(/[óòö]/g, 'o')
+      .replace(/[úùü]/g, 'u').replace(/ñ/g, 'n');
+  }
 
   // ── Conversation ─────────────────────────────────────────────
 
-  function createConversation(sessionId) {
+  function createConversation(sessionId, lang) {
     return {
       sessionId: sessionId || 'default',
+      lang: (lang === 'es' || lang === 'en') ? lang : DEFAULT_LANG,
       step: 'idle',            // idle|service|day|time|name|phone|reminder|done
       booking: {
         serviceId: null,
@@ -85,34 +112,43 @@
     return d;
   }
 
-  function formatDay(date) {
+  function formatDay(date, lang) {
+    if (lang === 'es') {
+      return WEEKDAYS_ES[date.getDay()] + ', ' +
+        date.getDate() + ' de ' + MONTHS_ES[date.getMonth()] +
+        ' de ' + date.getFullYear();
+    }
     return WEEKDAYS[date.getDay()] + ', ' +
-      ['January', 'February', 'March', 'April', 'May', 'June',
-       'July', 'August', 'September', 'October', 'November', 'December'][date.getMonth()] +
+      MONTHS[date.getMonth()] +
       ' ' + date.getDate() + ', ' + date.getFullYear();
   }
 
-  // Parse "today", "tomorrow", a weekday name, or "next <weekday>".
-  // Returns a Date or null. `now` can be injected (tests). Without
-  // `now`, "today" is the clinic's day in America/New_York, not
-  // the machine's local date (the server runs in UTC).
+  // Parse "today"/"hoy", "tomorrow"/"mañana", a weekday name, or
+  // "next <weekday>"/"el próximo <día>". Returns a Date or null.
+  // `now` can be injected (tests). Without `now`, "today" is the
+  // clinic's day in America/New_York, not the machine's local
+  // date (the server runs in UTC). Matching is accent-insensitive.
   function parseDay(text, now) {
-    var t = (text || '').toLowerCase();
+    var t = stripAccents(text);
     var base = now ? new Date(now.getFullYear(), now.getMonth(), now.getDate())
                    : clinicToday();
-    if (/\btoday\b/.test(t)) return base;
-    if (/\btomorrow\b/.test(t)) return addDays(base, 1);
+    if (/\bhoy\b/.test(t) || /\btoday\b/.test(t)) return base;
+    if (/\bmanana\b/.test(t) || /\btomorrow\b/.test(t)) return addDays(base, 1);
 
-    var next = /\bnext\s+(sunday|monday|tuesday|wednesday|thursday|friday|saturday)\b/.exec(t);
+    var namesEn = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
+    var namesEs = ['domingo', 'lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado'];
+    var next = /\bnext\s+(sunday|monday|tuesday|wednesday|thursday|friday|saturday)\b/.exec(t) ||
+      /\bproximo\s+(domingo|lunes|martes|miercoles|jueves|viernes|sabado)\b/.exec(t);
     var plain = null;
     if (next) {
       plain = next[1];
     } else {
-      var m = /\b(sunday|monday|tuesday|wednesday|thursday|friday|saturday)\b/.exec(t);
+      var m = /\b(sunday|monday|tuesday|wednesday|thursday|friday|saturday|domingo|lunes|martes|miercoles|jueves|viernes|sabado)\b/.exec(t);
       if (m) plain = m[1];
     }
     if (!plain) return null;
-    var target = WEEKDAYS.map(function (w) { return w.toLowerCase(); }).indexOf(plain);
+    var target = namesEn.indexOf(plain);
+    if (target === -1) target = namesEs.indexOf(plain);
     var d = new Date(base.getTime());
     var diff = (target - base.getDay() + 7) % 7;
     if (next) diff = diff === 0 ? 7 : diff;      // "next Monday" = next week
@@ -121,7 +157,9 @@
     return d;
   }
 
-  // Parse "10am", "10:30 am", "2pm", "14:00", "10". Returns
+  // Parse "10am", "10:30 am", "2pm", "14:00", "10" — and the
+  // Spanish forms "10 de la mañana", "2:30 de la tarde",
+  // "8 de la noche", "mediodía". Returns
   // { time24: "10:00", label: "10:00 AM" } or null.
   function parseTime(text) {
     var t = (text || '').toLowerCase();
@@ -130,6 +168,13 @@
     var h = parseInt(m[1], 10);
     var min = m[2] ? parseInt(m[2], 10) : 0;
     var ap = m[3] || null;
+    // Spanish markers when no am/pm was written.
+    if (!ap) {
+      var tn = stripAccents(t);
+      if (/\bmediodia\b/.test(tn)) { h = 12; ap = 'pm'; }
+      else if (/\btarde\b/.test(tn) || /\bnoche\b/.test(tn)) ap = 'pm';
+      else if (/\bmanana\b/.test(tn)) ap = 'am';
+    }
     if (min > 59) return null;
     if (ap === 'pm' && h < 12) h += 12;
     if (ap === 'am' && h === 12) h = 0;
@@ -163,8 +208,70 @@
 
   // ── Flow ─────────────────────────────────────────────────────
 
+  // Every message the booking flow sends, in both languages.
+  // `{s}` = service name, `{p}` = price label, `{m}` = minutes,
+  // `{h}` = hours short label, `{d}` = day label, `{t}` = time,
+  // `{w}` = weekday name, `{o}` = open hour, `{c}` = close hour,
+  // `{n}` = name, `{f}` = first name, `{r}` = reference,
+  // `{ph}` = clinic phone, `{rt}` = reminder sentence.
+  var STRINGS = {
+    es: {
+      serviceAsk: '¿Qué servicio te gustaría? Por ejemplo: limpieza, blanqueamiento, empaste, conducto o una visita de urgencia. Puedes ver todos los servicios y precios en esta página.',
+      serviceOk: 'Genial — {s} ({p}, unos {m} minutos). ¿Qué día te viene bien? Estamos abiertos {h}. Puedes decir "mañana", "viernes" o "el próximo lunes".',
+      dayAsk: '¿Qué día te gustaría? Puedes decir "hoy", "mañana" o un día de la semana, como "jueves". Estamos abiertos {h}.',
+      dayClosed: 'Los domingos estamos cerrados. ¿Podrías elegir otro día? Estamos abiertos {h}.',
+      dayOk: 'Perfecto, {d}. ¿A qué hora te viene bien? Por ejemplo "10 AM" o "2:30 PM".',
+      timeAsk: '¿A qué hora te gustaría? Por ejemplo "10 AM" o "2:30 PM".',
+      timeOutside: 'El {w} estamos abiertos de {o} a {c}. ¿Podrías elegir una hora dentro de ese horario?',
+      timeOk: '{d} a las {t} — anotado. ¿Me das tu nombre para la reserva?',
+      nameAsk: '¿Me das tu nombre para la reserva? Con tu primer nombre basta.',
+      nameOk: 'Gracias, {f}. ¿Y un número de teléfono donde podamos avisarte si algo cambia?',
+      phoneAsk: '¿Podrías compartir un número de teléfono con al menos 7 dígitos? Solo lo usamos si tu cita cambia.',
+      phoneOk: 'Ya casi. ¿Quieres un recordatorio el día antes de tu cita? Solo di sí o no.',
+      reminderAsk: '¿Quieres un recordatorio el día antes? Solo di sí o no.',
+      reminderYes: 'Te enviaremos un recordatorio el día antes.',
+      reminderNo: 'Sin recordatorio — anotado.',
+      booked: '¡Listo! {s} el {d} a las {t}, a nombre de {n}. Tu referencia de reserva es {r}. {rt} Si algo cambia, llámanos al {ph} y menciona tu referencia.',
+      lost: 'Perdón, perdí el hilo de la reserva. ¿Quieres empezar de nuevo? Solo di "reservar una cita".',
+      start: '¡Claro! ¿Qué servicio te gustaría reservar? Por ejemplo: limpieza, blanqueamiento, empaste, conducto o una visita de urgencia. Todos los servicios y precios están en esta página.',
+      cancelDone: 'Tu cita {r} ha sido cancelada. Sin cargo — era una reserva de demostración. ¿Quieres reservar otro horario?',
+      cancelMid: 'Sin problema — detuve la reserva. No se reservó nada. ¿Te ayudo en algo más?',
+      cancelNone: 'No tienes ninguna cita reservada en este momento. ¿Quieres reservar una?',
+    },
+    en: {
+      serviceAsk: 'Which service would you like? For example: cleaning, whitening, a filling, a root canal, or an emergency visit. You can see all services and prices on this page.',
+      serviceOk: 'Great — {s} ({p}, about {m} minutes). Which day works for you? We are open {h}. You can say "tomorrow", "Friday", or "next Monday".',
+      dayAsk: 'Which day would you like? You can say "today", "tomorrow", or a weekday like "Thursday". We are open {h}.',
+      dayClosed: 'We are closed on Sundays. Could you pick another day? We are open {h}.',
+      dayOk: 'Perfect, {d}. What time works for you? For example "10 AM" or "2:30 PM".',
+      timeAsk: 'What time would you like? For example "10 AM" or "2:30 PM".',
+      timeOutside: 'On {w} we are open {o} to {c}. Could you pick a time inside those hours?',
+      timeOk: '{d} at {t} — noted. May I have your name for the booking?',
+      nameAsk: 'May I have your name for the booking? Just your first name is enough.',
+      nameOk: 'Thanks, {f}. And a phone number where we can reach you if anything changes?',
+      phoneAsk: 'Could you share a phone number with at least 7 digits? We only use it if your appointment changes.',
+      phoneOk: 'Almost done. Would you like a reminder the day before your appointment? Just say yes or no.',
+      reminderAsk: 'Would you like a reminder the day before? Just say yes or no.',
+      reminderYes: 'We will send you a reminder the day before.',
+      reminderNo: 'No reminder — noted.',
+      booked: 'You are booked! {s} on {d} at {t}, under the name {n}. Your booking reference is {r}. {rt} If anything changes, just call us at {ph} and mention your reference.',
+      lost: 'Sorry — I lost track of the booking. Would you like to start over? Just say "book an appointment".',
+      start: 'Of course! Which service would you like to book? For example: cleaning, whitening, a filling, a root canal, or an emergency visit. All services and prices are on this page.',
+      cancelDone: 'Your appointment {r} has been cancelled. No charge — it was a demo booking. Would you like to book another time?',
+      cancelMid: 'No problem — I stopped the booking. Nothing was booked. Would you like anything else?',
+      cancelNone: 'You have no appointment booked with us at the moment. Would you like to book one?',
+    },
+  };
+
+  function fill(template, vars) {
+    return template.replace(/\{(\w+)\}/g, function (m, k) {
+      return (vars[k] === undefined || vars[k] === null) ? m : vars[k];
+    });
+  }
+
   // Advance the booking from the visitor message. `catalog` is the
-  // catalog module, `now` injects "today" (tests). Returns
+  // catalog module, `now` injects "today" (tests), `lang` picks
+  // the reply language ('es' | 'en'). Returns
   // { ok, reply, card, done, step } — reply is the next question
   // or the confirmation text; card is the booking card once
   // confirmed (and null otherwise).
@@ -172,6 +279,9 @@
     var opts = options || {};
     var now = opts.now || null;
     var randomFn = opts.randomFn || null;
+    if (opts.lang === 'es' || opts.lang === 'en') conversation.lang = opts.lang;
+    var lang = langOf(conversation, opts);
+    var S = STRINGS[lang];
     var b = conversation.booking;
     var text = (message || '').trim();
 
@@ -182,13 +292,18 @@
     if (conversation.step === 'service') {
       var service = catalog.findService(text);
       if (!service) {
-        return fail('Which service would you like? For example: cleaning, whitening, a filling, a root canal, or an emergency visit. You can see all services and prices on this page.');
+        return fail(S.serviceAsk);
       }
       b.serviceId = service.id;
       conversation.step = 'day';
       return {
         ok: true,
-        reply: 'Great — ' + service.name.en + ' (' + catalog.priceLabel(service) + ', about ' + service.durationMin + ' minutes). Which day works for you? We are open ' + catalog.HOURS.shortLabel.en + '. You can say "tomorrow", "Friday", or "next Monday".',
+        reply: fill(S.serviceOk, {
+          s: catalog.serviceName(service, lang),
+          p: catalog.priceLabel(service, lang),
+          m: service.durationMin,
+          h: catalog.shortHoursLabel(lang),
+        }),
         card: null, done: false, step: 'day',
       };
     }
@@ -196,17 +311,17 @@
     if (conversation.step === 'day') {
       var day = parseDay(text, now);
       if (!day) {
-        return fail('Which day would you like? You can say "today", "tomorrow", or a weekday like "Thursday". We are open ' + catalog.HOURS.shortLabel.en + '.');
+        return fail(fill(S.dayAsk, { h: catalog.shortHoursLabel(lang) }));
       }
       if (!catalog.isOpenDay(day.getDay())) {
-        return fail('We are closed on Sundays. Could you pick another day? We are open ' + catalog.HOURS.shortLabel.en + '.');
+        return fail(fill(S.dayClosed, { h: catalog.shortHoursLabel(lang) }));
       }
       b.day = day;
-      b.dayLabel = formatDay(day);
+      b.dayLabel = formatDay(day, lang);
       conversation.step = 'time';
       return {
         ok: true,
-        reply: 'Perfect, ' + b.dayLabel + '. What time works for you? For example "10 AM" or "2:30 PM".',
+        reply: fill(S.dayOk, { d: b.dayLabel }),
         card: null, done: false, step: 'time',
       };
     }
@@ -214,31 +329,35 @@
     if (conversation.step === 'time') {
       var parsed = parseTime(text);
       if (!parsed) {
-        return fail('What time would you like? For example "10 AM" or "2:30 PM".');
+        return fail(S.timeAsk);
       }
       if (!timeWithinHours(b.day, parsed.time24, catalog.HOURS)) {
         var dh = catalog.hoursForDay(b.day.getDay());
-        return fail('On ' + WEEKDAYS[b.day.getDay()] + ' we are open ' + dh.open + ' to ' + dh.close + '. Could you pick a time inside those hours?');
+        return fail(fill(S.timeOutside, {
+          w: (lang === 'es' ? WEEKDAYS_ES : WEEKDAYS)[b.day.getDay()],
+          o: dh.open, c: dh.close,
+        }));
       }
       b.time = parsed.label;
       b.time24 = parsed.time24;
       conversation.step = 'name';
       return {
         ok: true,
-        reply: b.dayLabel + ' at ' + b.time + ' — noted. May I have your name for the booking?',
+        reply: fill(S.timeOk, { d: b.dayLabel, t: b.time }),
         card: null, done: false, step: 'name',
       };
     }
 
     if (conversation.step === 'name') {
-      if (text.length < 2 || /\?/.test(text) || /how much|what time|where|price|cost|hours|open/i.test(text)) {
-        return fail('May I have your name for the booking? Just your first name is enough.');
+      if (text.length < 2 || /\?/.test(text) ||
+          /how much|what time|where|price|cost|hours|open|cuanto|cuesta|precio|horario|donde|hora|seguro/i.test(text)) {
+        return fail(S.nameAsk);
       }
       b.name = text.replace(/\s+/g, ' ').trim();
       conversation.step = 'phone';
       return {
         ok: true,
-        reply: 'Thanks, ' + b.name.split(' ')[0] + '. And a phone number where we can reach you if anything changes?',
+        reply: fill(S.nameOk, { f: b.name.split(' ')[0] }),
         card: null, done: false, step: 'phone',
       };
     }
@@ -246,30 +365,31 @@
     if (conversation.step === 'phone') {
       var digits = text.replace(/\D/g, '');
       if (digits.length < 7) {
-        return fail('Could you share a phone number with at least 7 digits? We only use it if your appointment changes.');
+        return fail(S.phoneAsk);
       }
       b.phone = text.trim();
       b.ref = generateRef(randomFn);
       conversation.step = 'reminder';
       return {
         ok: true,
-        reply: 'Almost done. Would you like a reminder the day before your appointment? Just say yes or no.',
+        reply: S.phoneOk,
         card: null, done: false, step: 'reminder',
       };
     }
 
     if (conversation.step === 'reminder') {
-      var yes = /\b(yes|yeah|yep|please|sure|ok|okay)\b/i.test(text);
-      var no = /\b(no|nope|not needed|don\'t|dont)\b/i.test(text);
+      var norm = stripAccents(text);
+      var yes = /\b(yes|yeah|yep|please|sure|ok|okay|si|claro|vale|por favor|de acuerdo)\b/.test(norm);
+      var no = /\b(no|nope|not needed|don\'t|dont|no gracias)\b/.test(norm);
       if (!yes && !no) {
-        return fail('Would you like a reminder the day before? Just say yes or no.');
+        return fail(S.reminderAsk);
       }
       b.reminder = yes;
       conversation.step = 'done';
       var service = catalog.getService(b.serviceId);
       conversation.confirmed = {
         ref: b.ref,
-        service: service ? service.name.en : b.serviceId,
+        service: service ? catalog.serviceName(service, lang) : b.serviceId,
         serviceId: b.serviceId,
         priceUSD: service ? service.priceUSD : null,
         day: b.dayLabel,
@@ -288,44 +408,49 @@
         name: b.name,
         reminder: b.reminder,
       };
-      var reminderText = b.reminder
-        ? 'We will send you a reminder the day before.'
-        : 'No reminder — noted.';
+      var reminderText = b.reminder ? S.reminderYes : S.reminderNo;
       return {
         ok: true,
-        reply: 'You are booked! ' + service.name.en + ' on ' + b.dayLabel + ' at ' + b.time + ', under the name ' + b.name + '. Your booking reference is ' + b.ref + '. ' + reminderText + ' If anything changes, just call us at ' + catalog.BUSINESS.phone + ' and mention your reference.',
+        reply: fill(S.booked, {
+          s: catalog.serviceName(service, lang),
+          d: b.dayLabel, t: b.time, n: b.name, r: b.ref,
+          rt: reminderText, ph: catalog.BUSINESS.phone,
+        }),
         card: card, done: true, step: 'done',
       };
     }
 
-    return fail('Sorry — I lost track of the booking. Would you like to start over? Just say "book an appointment".');
+    return fail(S.lost);
   }
 
-  function startBooking(conversation) {
+  function startBooking(conversation, opts) {
     conversation.step = 'service';
     conversation.booking = {
       serviceId: null, day: null, dayLabel: null, time: null,
       time24: null, name: null, phone: null, reminder: null, ref: null,
     };
-    return 'Of course! Which service would you like to book? For example: cleaning, whitening, a filling, a root canal, or an emergency visit. All services and prices are on this page.';
+    return STRINGS[langOf(conversation, opts)].start;
   }
 
-  function cancelBooking(conversation) {
+  function cancelBooking(conversation, opts) {
+    var S = STRINGS[langOf(conversation, opts)];
     if (conversation.confirmed) {
       var ref = conversation.confirmed.ref;
       conversation.confirmed = null;
       conversation.step = 'idle';
-      return 'Your appointment ' + ref + ' has been cancelled. No charge — it was a demo booking. Would you like to book another time?';
+      return fill(S.cancelDone, { r: ref });
     }
     if (conversation.step !== 'idle' && conversation.step !== 'done') {
       conversation.step = 'idle';
-      return 'No problem — I stopped the booking. Nothing was booked. Would you like anything else?';
+      return S.cancelMid;
     }
-    return 'You have no appointment booked with us at the moment. Would you like to book one?';
+    return S.cancelNone;
   }
 
   return {
     WEEKDAYS: WEEKDAYS,
+    WEEKDAYS_ES: WEEKDAYS_ES,
+    DEFAULT_LANG: DEFAULT_LANG,
     CLINIC_TIME_ZONE: CLINIC_TIME_ZONE,
     clinicToday: clinicToday,
     createConversation: createConversation,
