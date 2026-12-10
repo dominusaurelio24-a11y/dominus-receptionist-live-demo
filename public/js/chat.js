@@ -108,10 +108,6 @@
       demoBadge: '● MODO DEMO',
       inputPlaceholder: 'Pregunta un precio, el horario o reserva una cita…',
       sendButton: 'Enviar',
-      servicesTitle: 'Nuestros servicios y precios',
-      servicesSub: 'Precios transparentes, sin sorpresas. Pregúntale a la recepcionista por cualquiera de ellos — o reserva desde el chat.',
-      bookButton: 'Reservar',
-      durationText: 'Unos {m} minutos',
       infoHoursTitle: '🕐 Horario',
       infoInsuranceTitle: '🛡️ Seguro',
       infoFindTitle: '📍 Encuéntranos',
@@ -153,10 +149,6 @@
       demoBadge: '● DEMO MODE',
       inputPlaceholder: 'Ask about a price, hours, or book a visit…',
       sendButton: 'Send',
-      servicesTitle: 'Our services & prices',
-      servicesSub: 'Transparent prices, no surprises. Ask the receptionist about any of them — or book right from the chat.',
-      bookButton: 'Book this',
-      durationText: 'About {m} minutes',
       infoHoursTitle: '🕐 Hours',
       infoInsuranceTitle: '🛡️ Insurance',
       infoFindTitle: '📍 Find us',
@@ -259,7 +251,7 @@
     var input = document.getElementById('chat-input');
     var chipsEl = document.getElementById('chat-chips');
     var actionsEl = document.getElementById('chat-actions');
-    var grid = document.getElementById('services-grid');
+    var chipsRow = document.getElementById('service-chips');
     var headerHours = document.getElementById('header-hours');
     var infoHours = document.getElementById('info-hours');
     var infoInsurance = document.getElementById('info-insurance');
@@ -469,31 +461,31 @@
       if (day) conversation.booking.day = day;
     }
 
-    // Services grid from the catalogue (single source of truth).
-    // The whole card is clickable: it starts booking that service.
-    // The page shows only the 3 most relevant services, compact
-    // (David, 10 dic 2026); the chat can still book all 8.
+    // Featured services as one compact row of chips, right above
+    // the chat (v4.2, David 10 dic 2026: the 3-card showcase stole
+    // the space needed to read the chat replies). A chip shows the
+    // service name + price and starts booking that service, exactly
+    // like the old card's Reservar button did. The chat can still
+    // book all 8 services.
     var FEATURED_SERVICES = 3;
     function renderServices() {
-      if (!grid) return;
-      grid.innerHTML = '';
+      if (!chipsRow) return;
+      chipsRow.innerHTML = '';
       catalog.listServices().slice(0, FEATURED_SERVICES).forEach(function (s) {
-        var card = document.createElement('div');
-        card.className = 'service-card';
-        card.innerHTML =
-          '<div class="icon">' + s.icon + '</div>' +
-          '<h3>' + escapeHtml(catalog.serviceName(s, lang)) + '</h3>' +
-          '<p>' + escapeHtml(catalog.serviceDescription(s, lang)) + '</p>' +
-          '<div class="price">' + escapeHtml(catalog.priceLabel(s, lang)) + '</div>' +
-          '<div class="meta">' + escapeHtml(T().durationText.replace('{m}', s.durationMin)) + '</div>' +
-          '<button type="button">' + escapeHtml(T().bookButton) + '</button>';
-        card.addEventListener('click', function () {
+        var chip = document.createElement('button');
+        chip.type = 'button';
+        chip.className = 'service-chip';
+        chip.innerHTML =
+          '<span class="chip-icon">' + s.icon + '</span> ' +
+          '<span class="chip-name">' + escapeHtml(catalog.serviceName(s, lang)) + '</span> ' +
+          '<span class="chip-price">' + escapeHtml(catalog.priceLabel(s, lang)) + '</span>';
+        chip.addEventListener('click', function () {
           var bookMsg = (lang === 'en')
             ? 'I want to book a ' + catalog.serviceName(s, 'en').toLowerCase()
             : 'Quiero reservar: ' + catalog.serviceName(s, 'es');
           sendMessage(bookMsg);
         });
-        grid.appendChild(card);
+        chipsRow.appendChild(chip);
       });
     }
 
