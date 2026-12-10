@@ -16,8 +16,9 @@
  * answers first — price, hours, location, insurance and the
  * whole booking flow — so every number and every booking fact
  * comes from catalog.js / booking.js, never from the model.
- * Gemini then answers the visitor in English, guided by the
- * rule engine's draft and the catalogue as ground truth. If
+ * Gemini then answers the visitor in the session language
+ * (Spanish by default, English with the page toggle), guided by
+ * the rule engine's draft and the catalogue as ground truth. If
  * Gemini is not configured the endpoint answers 503 (like Aura)
  * and the frontend falls back to the rule-based receptionist
  * silently, so the demo never breaks. If the Gemini call itself
@@ -59,9 +60,10 @@ var agentLib = require('../public/js/agent.js');
 
 // ── System prompt (catalogue as ground truth) ──────────────────
 
-function buildSystemPrompt(cat) {
+function buildSystemPrompt(cat, lang) {
+  var langName = (lang === 'en') ? 'English' : 'Spanish';
   var services = cat.listServices().map(function (s) {
-    return '- ' + s.id + ' | ' + s.name.en +
+    return '- ' + s.id + ' | ' + s.name.es + ' / ' + s.name.en +
       ' | ' + (s.priceUSD === 0 ? 'FREE consultation' : 'from $' + s.priceUSD) +
       ' | ' + s.durationMin + ' min';
   }).join('\n');
@@ -71,9 +73,9 @@ function buildSystemPrompt(cat) {
     'Clinic details:\n' +
     '- Address: ' + b.address + '\n' +
     '- Phone: ' + b.phone + '\n' +
-    '- Hours: ' + cat.HOURS.label.en + '\n' +
+    '- Hours: ' + cat.HOURS.label.en + ' / ' + cat.HOURS.label.es + '\n' +
     '- Insurance: ' + cat.INSURANCE.label.en + '\n\n' +
-    'Services (id | name | price | duration):\n' + services + '\n\n' +
+    'Services (id | Spanish name / English name | price | duration):\n' + services + '\n\n' +
     'What the receptionist does: it answers questions about ' +
     'prices, hours, location and insurance, and it books ' +
     'appointments — service, day, time, name and phone — then ' +
@@ -81,7 +83,8 @@ function buildSystemPrompt(cat) {
     'the day before.\n\n' +
     'Behaviour rules:\n' +
     '1. Always be warm, professional, and brief (under 120 words).\n' +
-    '2. Reply in English. The visitor writes in English.\n' +
+    '2. Reply in ' + langName + '. The visitor writes in ' + langName +
+    ' (if they switch language mid-chat, answer in the language they just used).\n' +
     '3. Answer ONLY from the catalogue above and the booking facts ' +
     'given in the conversation context. Never invent prices, hours, ' +
     'availability, insurance coverage or real-clinic data. If unsure, ' +
@@ -108,7 +111,7 @@ function initGemini() {
       var genAI = new GoogleGenerativeAI(GEMINI_KEY);
       geminiModel = genAI.getGenerativeModel({
         model: GEMINI_MODEL,
-        systemInstruction: buildSystemPrompt(catalog),
+        systemInstruction: buildSystemPrompt(catalog, 'es'),
       });
       console.log('[DentalDemo] Gemini model loaded: ' + GEMINI_MODEL);
     } catch (err) {
@@ -130,10 +133,10 @@ function __setGeminiModel(model) {
 var _chatSessions = new Map(); // sessionId -> { conversation, geminiHistory, ts }
 var SESSION_TTL_MS = 30 * 60 * 1000; // 30 min inactivity
 
-function getChatSession(sessionId) {
+function getChatSession(sessionId, lang) {
   var s = _chatSessions.get(sessionId);
   if (!s) {
-    s = { conversation: booking.createConversation(sessionId), geminiHistory: [], ts: Date.now() };
+    s = { conversation: booking.createConversation(sessionId, lang), geminiHistory: [], ts: Date.now() };
     _chatSessions.set(sessionId, s);
   }
   return s;
@@ -186,13 +189,19 @@ app.post('/api/chat', async function (req, res) {
   }
 
   var sid = (typeof body.sessionId === 'string' && body.sessionId) ? body.sessionId : 'default';
-  var session = getChatSession(sid);
+  // Language of this visitor: Spanish by default, English with
+  // the page toggle. It travels with the session so the rule
+  // engine and Gemini answer in the same language.
+  var lang = (body.lang === 'en') ? 'en' : 'es';
+  var session = getChatSession(sid, lang);
+  session.conversation.lang = lang;
 
   // 1. Rule engine first: advances the booking flow and produces
   //    the confirmation card (if any) with real facts.
   var rule = answerWithRules(session, message);
 
   // 2. Gemini answers, guided by the rule draft + booking facts.
+  var langName = (lang === 'en') ? 'English' : 'Spanish';
   var context = 'Conversation facts (ground truth, do not change them):\n' +
     '- booking step: ' + session.conversation.step + '\n' +
     '- booking so far: ' + JSON.stringify(session.conversation.booking) + '\n' +
@@ -200,7 +209,7 @@ app.post('/api/chat', async function (req, res) {
       ? '- confirmed booking: ' + JSON.stringify(session.conversation.confirmed) + '\n'
       : '- no confirmed booking yet\n') +
     '- rule-engine draft answer (same facts, your wording may differ): ' + rule.text + '\n' +
-    'Answer the visitor message below in English, keeping every number and fact above exactly.';
+    'Answer the visitor message below in ' + langName + ', keeping every number and fact above exactly.';
   try {
     var chat = geminiModel.startChat({ history: session.geminiHistory });
     var result = await chat.sendMessage(context + '\n\nVisitor message: ' + message);
