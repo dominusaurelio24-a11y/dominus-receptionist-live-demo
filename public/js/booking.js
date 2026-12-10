@@ -52,6 +52,28 @@
 
   // ── Dates ────────────────────────────────────────────────────
 
+  // The clinic is in Miami. The server runs in UTC and a visitor's
+  // browser may be anywhere, so "today" must come from the clinic
+  // timezone, not from the machine clock. Intl gives the calendar
+  // parts in that zone; the Date is built from those parts, so all
+  // the calendar maths below (getDay, addDays, formatDay) stays
+  // consistent.
+  var CLINIC_TIME_ZONE = 'America/New_York';
+
+  function clinicToday() {
+    var parts = new Intl.DateTimeFormat('en-US', {
+      timeZone: CLINIC_TIME_ZONE,
+      year: 'numeric', month: 'numeric', day: 'numeric',
+    }).formatToParts(new Date());
+    var y = 0, m = 0, d = 0;
+    parts.forEach(function (p) {
+      if (p.type === 'year') y = parseInt(p.value, 10);
+      if (p.type === 'month') m = parseInt(p.value, 10);
+      if (p.type === 'day') d = parseInt(p.value, 10);
+    });
+    return new Date(y, m - 1, d);
+  }
+
   function sameDay(a, b) {
     return a.getFullYear() === b.getFullYear() &&
       a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
@@ -71,11 +93,13 @@
   }
 
   // Parse "today", "tomorrow", a weekday name, or "next <weekday>".
-  // Returns a Date or null. `now` can be injected (tests).
+  // Returns a Date or null. `now` can be injected (tests). Without
+  // `now`, "today" is the clinic's day in America/New_York, not
+  // the machine's local date (the server runs in UTC).
   function parseDay(text, now) {
     var t = (text || '').toLowerCase();
     var base = now ? new Date(now.getFullYear(), now.getMonth(), now.getDate())
-                   : new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate());
+                   : clinicToday();
     if (/\btoday\b/.test(t)) return base;
     if (/\btomorrow\b/.test(t)) return addDays(base, 1);
 
@@ -302,6 +326,8 @@
 
   return {
     WEEKDAYS: WEEKDAYS,
+    CLINIC_TIME_ZONE: CLINIC_TIME_ZONE,
+    clinicToday: clinicToday,
     createConversation: createConversation,
     parseDay: parseDay,
     parseTime: parseTime,
