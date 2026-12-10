@@ -50,6 +50,12 @@
         </aside>
       </div>
 
+      <!-- v4.2: the 3-card showcase is gone (David, 10 dic 2026 — the
+           cards stole the space needed to read the chat replies).
+           The 3 most relevant services are now one compact row of
+           chips right above the chat; tapping a chip books it. -->
+      <div class="service-chips" id="service-chips" role="group" aria-label="Servicios destacados / Featured services"></div>
+
       <!-- ── The chat is the demo: open by default, front and center ── -->
       <div class="chat" id="chat" aria-label="Chat con nuestra recepcionista">
         <div class="chat-header">
@@ -80,12 +86,6 @@
           <button type="submit">Enviar</button>
         </form>
       </div>
-    </section>
-
-    <section class="services" data-reveal>
-      <h2 data-i18n="servicesTitle">Nuestros servicios y precios</h2>
-      <p class="section-sub" data-i18n="servicesSub">Precios transparentes, sin sorpresas. Pregúntale a la recepcionista por cualquiera de ellos — o reserva desde el chat.</p>
-      <div class="services-grid" id="services-grid"></div>
     </section>
 
     <section class="info" data-reveal>
