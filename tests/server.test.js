@@ -67,6 +67,14 @@ test.before(function () {
   });
 });
 
+// A Date to YYYY-MM-DD from local calendar parts (same
+// convention as the server's bookingDay, never toISOString).
+function isoOf(date) {
+  var m = date.getMonth() + 1;
+  var d = date.getDate();
+  return date.getFullYear() + '-' + (m < 10 ? '0' + m : '' + m) + '-' + (d < 10 ? '0' + d : '' + d);
+}
+
 test.after(function () {
   return new Promise(function (resolve) { _httpServer.close(resolve); });
 });
@@ -220,6 +228,9 @@ describe('POST /api/chat with an injected fake Gemini model', function () {
         assert.ok(r.body.text.indexOf('Fake Gemini reply') !== -1);
         assert.equal(r.body.intent, 'price');
         assert.equal(r.body.lang, 'en');
+        // No booking in progress: step stays idle, no day chosen.
+        assert.equal(r.body.step, 'idle');
+        assert.equal(r.body.bookingDay, null);
       });
   });
 
@@ -244,6 +255,9 @@ describe('POST /api/chat with an injected fake Gemini model', function () {
       assert.equal(last.card.service, 'Dental Cleaning & Exam');
       assert.equal(last.card.time, '10:00 AM');
       assert.ok(/^BSD-\d{4}$/.test(last.card.ref));
+      // v3: the browser UI follows step + bookingDay.
+      assert.equal(last.step, 'done');
+      assert.equal(last.bookingDay, isoOf(booking.parseDay('tomorrow')));
     });
   });
 
@@ -269,6 +283,9 @@ describe('POST /api/chat with an injected fake Gemini model', function () {
       assert.equal(last.card.day, booking.formatDay(booking.parseDay('mañana'), 'es'));
       assert.equal(last.lang, 'es');
       assert.ok(/^BSD-\d{4}$/.test(last.card.ref));
+      // v3: the browser UI follows step + bookingDay.
+      assert.equal(last.step, 'done');
+      assert.equal(last.bookingDay, isoOf(booking.parseDay('mañana')));
     });
   });
 
@@ -298,6 +315,9 @@ describe('Static frontend', function () {
       assert.ok(r.raw.indexOf('¿Cuánto cuesta una limpieza?') !== -1);
       assert.ok(r.raw.indexOf('onsubmit="return false;"') !== -1, 'form must never reload the page');
       assert.ok(r.raw.indexOf('data-lang="en"') !== -1, 'language toggle expected');
+      // v3: tap-to-book container + Sofía SVG avatar.
+      assert.ok(r.raw.indexOf('id="chat-actions"') !== -1, 'chat-actions container expected');
+      assert.ok(r.raw.indexOf('<svg') !== -1, 'Sofía SVG avatar expected');
     });
   });
 

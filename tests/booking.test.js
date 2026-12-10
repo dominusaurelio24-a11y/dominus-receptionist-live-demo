@@ -420,3 +420,38 @@ describe('cancelBooking', function () {
     assert.equal(conv.step, 'idle');
   });
 });
+
+// ── Tap-to-book helpers (v3) ─────────────────────────────────
+
+describe('addDays / shortDayLabel / timeSlots (v3 tap-to-book)', function () {
+  test('addDays adds calendar days across month boundaries', function () {
+    var d = booking.addDays(new Date(2026, 11, 30), 2);
+    assert.equal(d.getFullYear(), 2027);
+    assert.equal(d.getMonth(), 0);
+    assert.equal(d.getDate(), 1);
+    assert.equal(booking.addDays(NOW, 1).getDate(), 10);
+  });
+
+  test('shortDayLabel is short in both languages', function () {
+    assert.equal(booking.shortDayLabel(NOW, 'es'), 'mié 9 dic');
+    assert.equal(booking.shortDayLabel(NOW, 'en'), 'Wed, Dec 9');
+    assert.equal(booking.shortDayLabel(new Date(2026, 11, 10), 'es'), 'jue 10 dic');
+    assert.equal(booking.shortDayLabel(new Date(2026, 11, 10), 'en'), 'Thu, Dec 10');
+  });
+
+  test('timeSlots: weekday 8 AM–5 PM, Saturday 9 AM–1 PM, Sunday none', function () {
+    var weekday = booking.timeSlots(NOW, catalog);
+    assert.equal(weekday.length, 10, 'Mon–Fri: 8 AM … 5 PM');
+    assert.equal(weekday[0].label, '8:00 AM');
+    assert.equal(weekday[weekday.length - 1].label, '5:00 PM');
+    assert.equal(weekday[2].time24, '10:00');
+
+    var saturday = booking.timeSlots(new Date(2026, 11, 12), catalog);
+    assert.equal(saturday.length, 5, 'Sat: 9 AM … 1 PM');
+    assert.equal(saturday[0].label, '9:00 AM');
+    assert.equal(saturday[saturday.length - 1].label, '1:00 PM');
+
+    var sunday = booking.timeSlots(new Date(2026, 11, 13), catalog);
+    assert.deepEqual(sunday, []);
+  });
+});

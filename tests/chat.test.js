@@ -131,4 +131,23 @@ describe('Chat helpers', function () {
     assert.equal(chat.uiText('es').sendButton, 'Enviar');
     assert.equal(chat.uiText('en').sendButton, 'Send');
   });
+
+  test('tap-to-book texts exist in both languages (v3)', function () {
+    var es = chat.UI_TEXTS.es;
+    var en = chat.UI_TEXTS.en;
+    assert.equal(es.stepOf, 'Paso {n} de 5');
+    assert.equal(en.stepOf, 'Step {n} of 5');
+    assert.deepEqual(es.stepNames, ['Servicio', 'Día', 'Hora', 'Tus datos', 'Confirmación']);
+    assert.deepEqual(en.stepNames, ['Service', 'Day', 'Time', 'Your details', 'Confirmation']);
+    assert.equal(es.today, 'Hoy');
+    assert.equal(en.today, 'Today');
+    assert.equal(es.tomorrow, 'Mañana');
+    assert.equal(en.tomorrow, 'Tomorrow');
+    assert.equal(es.yes, 'Sí');
+    assert.equal(en.yes, 'Yes');
+    assert.equal(es.no, 'No');
+    assert.equal(en.no, 'No');
+    assert.equal(es.bookAnother, 'Reservar otra cita');
+    assert.equal(en.bookAnother, 'Book another appointment');
+  });
 });

@@ -25,6 +25,8 @@ var assert = require('node:assert/strict');
 var fs = require('node:fs');
 var path = require('node:path');
 var vm = require('node:vm');
+var booking = require('../public/js/booking.js');
+var catalog = require('../public/js/catalog.js');
 
 // ── Minimal DOM stub ─────────────────────────────────────────
 
@@ -96,7 +98,8 @@ function flush() {
   });
 }
 
-function loadDemo() {
+function loadDemo(opts) {
+  opts = opts || {};
   var sandbox = {
     console: console,
     location: { hostname: 'localhost' },
@@ -105,8 +108,20 @@ function loadDemo() {
   sandbox.self = sandbox;
 
   var fetchCalls = [];
-  sandbox.fetch = function (url, opts) {
-    fetchCalls.push({ url: url, body: opts && opts.body ? opts.body : '' });
+  sandbox.fetch = function (url, fetchOpts) {
+    var body = fetchOpts && fetchOpts.body ? fetchOpts.body : '';
+    fetchCalls.push({ url: url, body: body });
+    if (opts.fetchMode === 'reject') {
+      return Promise.reject(new Error('backend offline (test)'));
+    }
+    if (opts.fetchResponder) {
+      var payload = {};
+      try { payload = JSON.parse(body); } catch (e) { /* empty */ }
+      return Promise.resolve({
+        ok: true,
+        json: function () { return Promise.resolve(opts.fetchResponder(payload)); },
+      });
+    }
     return Promise.resolve({
       ok: true,
       json: function () {
@@ -140,7 +155,7 @@ function loadDemo() {
   };
   [
     'chat-live-badge', 'chat-status', 'chat-messages', 'chat-form',
-    'chat-input', 'chat-chips', 'services-grid', 'header-hours',
+    'chat-input', 'chat-chips', 'chat-actions', 'services-grid', 'header-hours',
     'info-hours', 'info-insurance',
   ].forEach(function (id) { doc._byId[id] = makeEl('div'); });
   // The form's submit button (setLang looks it up).
@@ -169,6 +184,47 @@ function loadDemo() {
   });
 
   return { sandbox: sandbox, doc: doc, fetchCalls: fetchCalls };
+}
+
+// ── Tap-to-book helpers (v3) ─────────────────────────────────
+
+function actionsPanel(doc) {
+  return doc._byId['chat-actions'];
+}
+
+function progressLabel(doc) {
+  var panel = actionsPanel(doc);
+  var prog = panel.children.filter(function (c) { return c.className === 'booking-progress'; })[0];
+  if (!prog) return null;
+  var label = prog.children.filter(function (c) { return c.className === 'progress-label'; })[0];
+  return label ? label.textContent : null;
+}
+
+function actionButtons(doc) {
+  var panel = actionsPanel(doc);
+  var row = panel.children.filter(function (c) { return c.className === 'actions-row'; })[0];
+  return row ? row.children.slice() : [];
+}
+
+function clickButton(doc, btn) {
+  var panel = actionsPanel(doc);
+  assert.equal((panel.listeners.click || []).length, 1, 'one delegated actions listener expected');
+  panel.listeners.click[0]({ target: btn, currentTarget: panel });
+}
+
+function submitForm(doc, value) {
+  var form = doc._byId['chat-form'];
+  var input = doc._byId['chat-input'];
+  input.value = value;
+  form.listeners.submit[0]({ preventDefault: function () {} });
+}
+
+function pad2(n) {
+  return n < 10 ? '0' + n : '' + n;
+}
+
+function isoOf(date) {
+  return date.getFullYear() + '-' + pad2(date.getMonth() + 1) + '-' + pad2(date.getDate());
 }
 
 describe('initBrowser (real browser code, stub DOM)', function () {
@@ -252,5 +308,111 @@ describe('initBrowser (real browser code, stub DOM)', function () {
     form.listeners.submit[0]({ preventDefault: function () {} });
     await flush();
     assert.ok(env.fetchCalls[0].body.indexOf('"lang":"en"') !== -1, env.fetchCalls[0].body);
+  });
+
+  test('full booking by tapping only, via the local fallback (v3)', async function () {
+    var env = loadDemo({ fetchMode: 'reject' });
+    var doc = env.doc;
+
+    // Start booking by typing once → service step, 8 tap buttons.
+    submitForm(doc, 'Quiero reservar una cita');
+    await flush();
+    assert.equal(progressLabel(doc), 'Paso 1 de 5 · Servicio');
+    var serviceBtns = actionButtons(doc);
+    assert.equal(serviceBtns.length, 8);
+    assert.ok(serviceBtns[0].textContent.indexOf('Limpieza') !== -1);
+
+    // Pick the cleaning by tapping → day step, 5 day buttons.
+    clickButton(doc, serviceBtns[0]);
+    await flush();
+    assert.equal(progressLabel(doc), 'Paso 2 de 5 · Día');
+    var dayBtns = actionButtons(doc);
+    assert.equal(dayBtns.length, 5, 'today + tomorrow + 3 open days');
+    assert.equal(dayBtns[0].textContent, 'Hoy');
+    assert.equal(dayBtns[1].textContent, 'Mañana');
+
+    // Pick the first open day offered (robust to the run date).
+    var picked = null;
+    var i;
+    for (i = 0; i < dayBtns.length; i++) {
+      var day = booking.parseDay(dayBtns[i].getAttribute('data-msg'));
+      if (day && catalog.isOpenDay(day.getDay())) { picked = { btn: dayBtns[i], day: day }; break; }
+    }
+    assert.ok(picked, 'an open day button expected');
+    clickButton(doc, picked.btn);
+    await flush();
+    assert.equal(progressLabel(doc), 'Paso 3 de 5 · Hora');
+    var slots = actionButtons(doc);
+    var expected = booking.timeSlots(picked.day, catalog);
+    assert.equal(slots.length, expected.length, 'slots follow that day\'s hours');
+    assert.equal(slots[0].textContent, expected[0].label);
+    assert.equal(slots[slots.length - 1].textContent, expected[expected.length - 1].label);
+
+    // Pick 10 AM when offered, else the first slot → name step.
+    var slot10 = slots.filter(function (b) { return b.textContent === '10:00 AM'; })[0] || slots[0];
+    clickButton(doc, slot10);
+    await flush();
+    assert.equal(progressLabel(doc), 'Paso 4 de 5 · Tus datos');
+    assert.equal(actionButtons(doc).length, 0, 'name/phone are typed, no buttons');
+
+    // Name + phone by typing.
+    submitForm(doc, 'María');
+    await flush();
+    assert.equal(progressLabel(doc), 'Paso 4 de 5 · Tus datos');
+    submitForm(doc, '3055550100');
+    await flush();
+    assert.equal(progressLabel(doc), 'Paso 5 de 5 · Confirmación');
+    var yn = actionButtons(doc);
+    assert.equal(yn.length, 2);
+    assert.equal(yn[0].textContent, 'Sí');
+    assert.equal(yn[1].textContent, 'No');
+
+    // Confirm with Sí → done: card + "book another" button.
+    var before = doc._byId['chat-messages'].children.length;
+    clickButton(doc, yn[0]);
+    await flush();
+    assert.equal(progressLabel(doc), 'Paso 5 de 5 · Confirmación');
+    assert.equal(actionButtons(doc).length, 1);
+    assert.ok(actionButtons(doc)[0].textContent.indexOf('Reservar otra cita') !== -1);
+    assert.ok(doc._byId['chat-messages'].children.length >= before + 3, 'user + bot + card expected');
+    assert.equal(env.fetchCalls.length, 7, 'every tap went through sendMessage');
+  });
+
+  test('backend reply with step + bookingDay drives the tap buttons (v3)', async function () {
+    var tomorrow = booking.parseDay('tomorrow');
+    var env = loadDemo({
+      fetchResponder: function () {
+        return {
+          text: 'Perfecto, ' + booking.formatDay(tomorrow, 'es') + '. ¿A qué hora?',
+          reply: 'Perfecto, ' + booking.formatDay(tomorrow, 'es') + '. ¿A qué hora?',
+          card: null, intent: 'booking', step: 'time', bookingDay: isoOf(tomorrow),
+        };
+      },
+    });
+    var doc = env.doc;
+    submitForm(doc, 'mañana');
+    await flush();
+    // The local flow was idle; the server state syncs it to time.
+    assert.equal(progressLabel(doc), 'Paso 3 de 5 · Hora');
+    var slots = actionButtons(doc);
+    var expected = booking.timeSlots(tomorrow, catalog);
+    assert.equal(slots.length, expected.length);
+    assert.equal(slots[0].textContent, expected[0].label);
+  });
+
+  test('toggle rewrites the tap-to-book texts to English (v3)', async function () {
+    var env = loadDemo({ fetchMode: 'reject' });
+    var doc = env.doc;
+    submitForm(doc, 'Quiero reservar una cita');
+    await flush();
+    clickButton(doc, actionButtons(doc)[0]); // cleaning
+    await flush();
+    assert.equal(progressLabel(doc), 'Paso 2 de 5 · Día');
+    var enBtn = doc._langBtns.filter(function (b) { return b.getAttribute('data-lang') === 'en'; })[0];
+    enBtn.listeners.click[0]({ target: enBtn, currentTarget: enBtn });
+    assert.equal(progressLabel(doc), 'Step 2 of 5 · Day');
+    var dayBtns = actionButtons(doc);
+    assert.equal(dayBtns[0].textContent, 'Today');
+    assert.equal(dayBtns[1].textContent, 'Tomorrow');
   });
 });
