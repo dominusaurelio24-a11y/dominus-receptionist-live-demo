@@ -289,6 +289,38 @@ describe('POST /api/chat with an injected fake Gemini model', function () {
     });
   });
 
+  test('English and Spanish requests use different models (v4.3 EN bug fix)', function () {
+    // Regression test for the live v4.2 bug: a single 'es' model
+    // answered every English turn in Spanish. Inject a distinct
+    // fake per language and prove /api/chat picks the right one.
+    function fakeFor(tag) {
+      return {
+        startChat: function () {
+          return {
+            sendMessage: function () {
+              return Promise.resolve({
+                response: { text: function () { return 'Reply from ' + tag + ' model.'; } },
+              });
+            },
+          };
+        },
+      };
+    }
+    server.__setGeminiModelForLang('en', fakeFor('ENGLISH'));
+    server.__setGeminiModelForLang('es', fakeFor('SPANISH'));
+    return request('POST', '/api/chat', { message: 'How much is a cleaning?', sessionId: 'fake-lang-en', lang: 'en' })
+      .then(function (r) {
+        assert.equal(r.status, 200);
+        assert.ok(r.body.text.indexOf('Reply from ENGLISH model') !== -1, r.body.text);
+        return request('POST', '/api/chat', { message: '¿Cuánto cuesta una limpieza?', sessionId: 'fake-lang-es', lang: 'es' });
+      })
+      .then(function (r) {
+        assert.equal(r.status, 200);
+        assert.ok(r.body.text.indexOf('Reply from SPANISH model') !== -1, r.body.text);
+      })
+      .finally(function () { server.__setGeminiModel(fakeModel); });
+  });
+
   test('a failing Gemini model answers 502', function () {
     server.__setGeminiModel({
       startChat: function () {
