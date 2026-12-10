@@ -60,6 +60,38 @@ describe('parseDay', function () {
   });
 });
 
+// ── Clinic timezone (America/New_York) ───────────────────────
+describe('clinic timezone', function () {
+  // Independent Miami date from Intl (same technique as the fix,
+  // computed here in the test, not via the module under test).
+  function miamiParts(date) {
+    var parts = new Intl.DateTimeFormat('en-US', {
+      timeZone: 'America/New_York',
+      year: 'numeric', month: 'numeric', day: 'numeric',
+    }).formatToParts(date);
+    var out = {};
+    parts.forEach(function (p) { out[p.type] = parseInt(p.value, 10); });
+    return out;
+  }
+
+  test('"today" without now is today in Miami, not server UTC', function () {
+    var expected = miamiParts(new Date());
+    var d = booking.parseDay('today');
+    assert.equal(d.getFullYear(), expected.year);
+    assert.equal(d.getMonth(), expected.month - 1);
+    assert.equal(d.getDate(), expected.day);
+  });
+
+  test('"tomorrow" without now is tomorrow in Miami', function () {
+    var expected = miamiParts(new Date());
+    var d = booking.parseDay('tomorrow');
+    var plusOne = new Date(expected.year, expected.month - 1, expected.day + 1);
+    assert.equal(d.getFullYear(), plusOne.getFullYear());
+    assert.equal(d.getMonth(), plusOne.getMonth());
+    assert.equal(d.getDate(), plusOne.getDate());
+  });
+});
+
 // ── Time parsing ─────────────────────────────────────────────
 
 describe('parseTime', function () {
