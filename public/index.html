@@ -43,7 +43,7 @@
       <!-- ── The chat is the demo: open by default, front and center ── -->
       <div class="chat" id="chat" aria-label="Chat con nuestra recepcionista">
         <div class="chat-header">
-          <span class="chat-avatar" aria-hidden="true">🦷</span>
+          <span class="chat-avatar" aria-hidden="true"><svg viewBox="0 0 48 48" width="40" height="40" role="img" aria-label="Sofía"><circle cx="24" cy="24" r="23" fill="#e0f2f7"/><path d="M24 8c-6 0-11 4.4-11 10.2 0 3.4 1.6 5.4 2.4 8.6.5 2 .8 5.4 1.6 8.2.5 1.7 2.6 1.7 3.1 0 .4-1.4.9-3.4 1.9-3.4s1.5 2 1.9 3.4c.5 1.7 2.6 1.7 3.1 0 .8-2.8 1.1-6.2 1.6-8.2.8-3.2 2.4-5.2 2.4-8.6C35 12.4 30 8 24 8z" fill="#fff" stroke="#0e7490" stroke-width="1.6"/><circle cx="19.5" cy="17.5" r="1.8" fill="#12303a"/><circle cx="28.5" cy="17.5" r="1.8" fill="#12303a"/><path d="M20 22.5c1.2 1.4 2.5 2 4 2s2.8-.6 4-2" fill="none" stroke="#12303a" stroke-width="1.6" stroke-linecap="round"/></svg></span>
           <div>
             <strong><span data-i18n="chatName">Sofía</span> · <span class="chat-role">Bright Smile</span></strong>
             <span class="chat-status" id="chat-status">En línea 24/7 — pregunta o reserva aquí mismo</span>
@@ -61,8 +61,12 @@
           <button type="button" data-msg="Quiero reservar una cita">Quiero reservar una cita</button>
           <button type="button" data-msg="¿Aceptan seguro?">¿Aceptan seguro?</button>
         </div>
+        <!-- Tap-to-book: contextual buttons for the current booking
+             step (service / day / time / yes-no) + progress. Filled
+             in by chat.js; empty when not booking. -->
+        <div class="chat-actions" id="chat-actions"></div>
         <form class="chat-form" id="chat-form" onsubmit="return false;">
-          <input id="chat-input" type="text" placeholder="Pregunta un precio, el horario o reserva una cita…" autocomplete="off" />
+          <input id="chat-input" type="text" placeholder="Pregunta un precio, el horario o reserva una cita…" autocomplete="off" enterkeyhint="send" />
           <button type="submit">Enviar</button>
         </form>
       </div>
