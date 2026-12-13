@@ -50,7 +50,10 @@
   // Same pattern as Aura: the GitHub Pages site calls the Render
   // backend by absolute URL; when the page itself is served by
   // Render (same origin) the calls stay relative.
-  var RENDER_BACKEND_URL = 'https://dominus-receptionist-demo-backend.onrender.com';
+  // Cloudflare Workers (free) replaces suspended Render backend.
+  // Set to the deployed workers.dev URL; empty keeps rule fallback.
+  var WORKER_BACKEND_URL = 'https://dominus-receptionist-demo.dominusaurelio24.workers.dev';
+  var RENDER_BACKEND_URL = WORKER_BACKEND_URL;
 
   // The global object, captured INSIDE the factory. The outer
   // IIFE's `root` is NOT in scope here (v1 bug).
@@ -60,7 +63,7 @@
 
   function apiBase() {
     if (typeof window !== 'undefined' && window.location &&
-        window.location.hostname.indexOf('onrender.com') !== -1) {
+        window.location.hostname.indexOf('workers.dev') !== -1) {
       return '';
     }
     return RENDER_BACKEND_URL;
@@ -184,12 +187,14 @@
     return 'web-' + Date.now().toString(36) + '-' + Math.floor(Math.random() * 1e6).toString(36);
   }
 
-  function buildPayload(message, sessionId, lang) {
-    return {
+  function buildPayload(message, sessionId, lang, state) {
+    var payload = {
       message: message,
       sessionId: sessionId || 'default',
       lang: (lang === 'en') ? 'en' : 'es',
     };
+    if (state) payload.state = state;
+    return payload;
   }
 
   function escapeHtml(text) {
@@ -242,6 +247,7 @@
     var sessionId = newSessionId();
     var conversation = bookingLib.createConversation(sessionId, lang);
     var localAgent = agentLib.createAgent(catalog, bookingLib);
+    var serverState = null; // stateless Worker state (conversation + history)
     var liveMode = true;
 
     var liveBadge = document.getElementById('chat-live-badge');
@@ -459,6 +465,7 @@
       }
       var day = parseBookingDay(data.bookingDay);
       if (day) conversation.booking.day = day;
+      if (data.state) serverState = data.state;
     }
 
     // Featured services as one compact row of chips, right above
@@ -538,7 +545,7 @@
       fetch(API_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(buildPayload(text, sessionId, lang)),
+        body: JSON.stringify(buildPayload(text, sessionId, lang, serverState)),
       }).then(function (res) {
         if (!res.ok) throw new Error('backend ' + res.status);
         return res.json();
@@ -607,6 +614,7 @@
   return {
     API_URL: API_URL,
     RENDER_BACKEND_URL: RENDER_BACKEND_URL,
+    WORKER_BACKEND_URL: WORKER_BACKEND_URL,
     apiBase: apiBase,
     QUICK_REPLIES: QUICK_REPLIES,
     quickReplies: quickReplies,
